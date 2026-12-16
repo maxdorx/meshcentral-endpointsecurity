@@ -34,7 +34,7 @@ Releases are installed and upgraded by MeshCentral from the `endpointsecurity-cu
 3. Install the ZIP on a test MeshCentral server, restart it, and exercise the changed areas on a real Windows agent.
 4. Commit as `Release vX.Y.Z`, create the annotated tag `vX.Y.Z`, and push `main` and the tag.
 5. Wait for CI to pass on that commit.
-6. Publish: fast-forward the release branch to the tag with `git push origin vX.Y.Z^{commit}:refs/heads/endpointsecurity-current`.
+6. Publish: fast-forward the release branch to the tag with `git push origin "vX.Y.Z^{commit}:refs/heads/endpointsecurity-current"` (keep the quotes: cmd.exe otherwise drops the `^`).
 7. Create a GitHub release for the tag with the changelog section and the ZIP attached.
 
 Never rename the ZIP or move the manifest URLs: MeshCentral keeps the download address recorded at installation and reuses it for every upgrade. A test pins them.
