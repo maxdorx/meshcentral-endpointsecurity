@@ -1,0 +1,40 @@
+{
+  "name": "meshcentral-endpointsecurity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Endpoint security management plugin for MeshCentral: BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall",
+  "author": "maxdorx",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/maxdorx/meshcentral-endpointsecurity#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxdorx/meshcentral-endpointsecurity.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maxdorx/meshcentral-endpointsecurity/issues"
+  },
+  "keywords": [
+    "meshcentral",
+    "meshcentral-plugin",
+    "bitlocker",
+    "tpm",
+    "secure-boot",
+    "microsoft-defender",
+    "windows-firewall",
+    "endpoint-security"
+  ],
+  "main": "endpointsecurity.js",
+  "scripts": {
+    "build": "node scripts/build-agent.js",
+    "check": "node scripts/build-agent.js --check && node --test",
+    "test": "node --test",
+    "package": "node scripts/build-agent.js --check && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
+    "check:powershell": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-powershell.ps1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
+  }
+}

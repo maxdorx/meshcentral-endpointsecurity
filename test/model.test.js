@@ -1,0 +1,177 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const rk = require('../lib/recoverykey');
+const normalize = require('../lib/normalize');
+const policy = require('../lib/policy');
+const ops = require('../lib/operations');
+const C = require('../lib/constants');
+const { snapshot, VALID_PASSWORDS } = require('./helpers');
+
+test('recovery passwords are validated with the BitLocker group checksum', () => {
+    for (const p of VALID_PASSWORDS) assert.equal(rk.normalizeRecoveryPassword(p), p);
+    assert.equal(rk.normalizeRecoveryPassword(VALID_PASSWORDS[0].replace(/-/g, '')), VALID_PASSWORDS[0]);
+    assert.equal(rk.normalizeRecoveryPassword('000012-000022-000033-000044-000055-000066-000077-000088'), null, 'group not divisible by 11');
+    assert.equal(rk.normalizeRecoveryPassword('720896-000022-000033-000044-000055-000066-000077-000088'), null, 'group out of range');
+    assert.equal(rk.normalizeRecoveryPassword('000011-000022'), null);
+    assert.equal(rk.normalizeRecoveryPassword(null), null);
+});
+
+test('protector ids and mount points are normalized strictly', () => {
+    assert.equal(rk.normalizeProtectorId('{abcdef01-2345-6789-abcd-ef0123456789}'), '{ABCDEF01-2345-6789-ABCD-EF0123456789}');
+    assert.equal(rk.normalizeProtectorId('abcdef01-2345-6789-abcd-ef0123456789'), '{ABCDEF01-2345-6789-ABCD-EF0123456789}');
+    assert.equal(rk.normalizeProtectorId('{bad}'), null);
+    assert.equal(rk.normalizeMountPoint('c:'), 'C:');
+    assert.equal(rk.normalizeMountPoint('C:\\'), 'C:');
+    assert.equal(rk.normalizeMountPoint('C:; rm'), null);
+    assert.equal(rk.normalizeMountPoint('\\\\?\\Volume{11111111-1111-1111-1111-111111111111}\\'), '\\\\?\\Volume{11111111-1111-1111-1111-111111111111}\\');
+});
+
+test('agent output is sanitized and mapped to named states', () => {
+    const raw = snapshot();
+    raw.bitlocker.volumes[0] = Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 0, encryptionMethod: 7, keyProtectors: [{ id: '{A}', type: 1 }, { id: '{B}', type: 3 }] });
+    raw.evil = { __proto__: { polluted: true }, 'a.b': 'x', $where: 'y' };
+    raw.defender.status.fullScanAgeDays = 4294967295;
+    const snap = normalize.normalizeCollect(raw);
+    const v = snap.bitlocker.volumes[0];
+    assert.equal(v.state, 'Suspended');
+    assert.equal(v.method, 'XtsAes256');
+    assert.equal(v.hasTpmProtector, true);
+    assert.equal(v.hasRecoveryPassword, true);
+    assert.equal(snap.defender.status.fullScanAgeDays, null, 'UInt32 max means never');
+    assert.equal({}.polluted, undefined);
+    const summary = normalize.summarize(snap);
+    assert.equal(summary.bitlocker.os.state, 'Suspended');
+    assert.equal(summary.firewall.profilesEnabled, 3);
+});
+
+test('automatic device encryption without protectors is waiting for activation, not suspended', () => {
+    for (const keyProtectors of [[], [{ id: '{B}', type: 3 }]]) {
+        const raw = snapshot();
+        Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 0, encryptionMethod: 6, keyProtectors });
+        const snap = normalize.normalizeCollect(raw);
+        assert.equal(snap.bitlocker.volumes[0].state, 'WaitingForActivation');
+        const check = policy.evaluate(snap, policy.defaultPolicy()).checks.find((c) => c.id === 'bitlocker.osProtected');
+        assert.equal(check.status, 'fail');
+        assert.equal(check.remediation, 'bitlocker.enable', 'resume cannot work without a protector');
+    }
+});
+
+test('firewall rules accept PowerShell scalar or array lists', () => {
+    const rule = normalize.normalizeRule({ Name: 'R1', DisplayName: 'Rule', Enabled: 'True', Direction: 'Outbound', Action: 'Block', LocalPort: 'Any', RemotePort: ['80', '443'], PolicyStoreSourceType: 'Local' });
+    assert.deepEqual(rule.localPorts, ['Any']);
+    assert.deepEqual(rule.remotePorts, ['80', '443']);
+    assert.equal(rule.editable, true);
+    assert.equal(normalize.normalizeRule({ PolicyStoreSourceType: 'GroupPolicy' }).editable, false);
+});
+
+function evaluate(raw, customize, keyIndex, exceptions) {
+    const p = policy.defaultPolicy();
+    if (customize) customize(p);
+    return policy.evaluate(normalize.normalizeCollect(raw), p, keyIndex || new Map(), exceptions || new Map());
+}
+
+test('compliance: an unencrypted OS volume fails and suggests enabling BitLocker', () => {
+    const result = evaluate(snapshot());
+    const check = result.checks.find((c) => c.id === 'bitlocker.osProtected');
+    assert.equal(check.status, 'fail');
+    assert.equal(check.remediation, 'bitlocker.enable');
+    assert.equal(result.overall, 'noncompliant');
+});
+
+test('compliance: protected volume with escrowed keys passes; unescrowed key fails', () => {
+    const raw = snapshot();
+    Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 1, encryptionMethod: 7, keyProtectors: [{ id: '{T}', type: 1 }, { id: '{R}', type: 3 }] });
+    const escrowed = evaluate(raw, null, new Map([['{R}', { escrowVerified: true }]]));
+    assert.equal(escrowed.overall, 'compliant', JSON.stringify(escrowed.checks.filter((c) => c.status !== 'pass' && c.status !== 'na')));
+    const missing = evaluate(raw);
+    assert.equal(missing.checks.find((c) => c.id === 'bitlocker.keyEscrowed').status, 'fail');
+});
+
+test('compliance: third-party antivirus is accepted when policy allows it', () => {
+    const raw = snapshot();
+    raw.defender.status.amRunningMode = 'Passive';
+    raw.defender.securityCenter.antivirus.push({ name: 'Contoso AV', enabled: true, isDefender: false });
+    assert.equal(evaluate(raw).checks.find((c) => c.id === 'defender.realtime').status, 'pass');
+    assert.equal(evaluate(raw, (p) => { p.defender.allowThirdPartyAv = false; }).checks.find((c) => c.id === 'defender.realtime').status, 'fail');
+});
+
+test('compliance: unreadable TPM is unknown, not absent', () => {
+    const raw = snapshot();
+    raw.tpm = { present: null, error: 'Access denied' };
+    const result = evaluate(raw);
+    assert.equal(result.checks.find((c) => c.id === 'tpm.present').status, 'unknown');
+});
+
+test('compliance: exceptions exempt checks until they expire', () => {
+    const exceptions = policy.activeExceptions({ items: [{ check: 'bitlocker.osProtected', reason: 'Kiosk' }, { check: 'firewall.inbound', reason: 'old', expiresAt: '2000-01-01T00:00:00Z' }] }, Date.now());
+    const result = evaluate(snapshot(), null, null, exceptions);
+    assert.equal(result.checks.find((c) => c.id === 'bitlocker.osProtected').status, 'exempt');
+    assert.equal(exceptions.has('firewall.inbound'), false);
+});
+
+test('policy validation keeps remediation off unless explicitly enabled', () => {
+    const p = policy.validatePolicy({ remediation: { mode: 'automatic', actions: { escrowRecoveryKeys: true, enableBitLocker: 'yes' } } });
+    assert.equal(p.remediation.mode, 'automatic');
+    assert.equal(p.remediation.actions.escrowRecoveryKeys, true);
+    assert.equal(p.remediation.actions.enableBitLocker, false, 'only literal true enables an action');
+    assert.equal(policy.defaultPolicy().remediation.mode, 'manual');
+    assert.ok(Object.values(policy.defaultPolicy().remediation.actions).every((v) => v === false));
+    assert.throws(() => policy.validatePolicy({ defender: { requiredAsr: { '9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2': 'Warn' } } }), /Warn/);
+    assert.throws(() => policy.validatePolicy({ defender: { requiredAsr: { 'not-a-rule': 'Enabled' } } }), /Unknown ASR/);
+});
+
+test('remediation planning only includes actions the policy enabled', () => {
+    const p = policy.defaultPolicy();
+    const result = policy.evaluate(normalize.normalizeCollect(snapshot()), p, new Map(), new Map());
+    assert.deepEqual(policy.plannedRemediations(result, p), []);
+    p.remediation.actions.enableBitLocker = true;
+    const planned = policy.plannedRemediations(result, p);
+    assert.equal(planned.length, 1);
+    assert.equal(planned[0].op, 'bitlocker.enableOs');
+});
+
+test('operation parameters are rebuilt from a whitelist', () => {
+    assert.deepEqual(ops.validateParams('bitlocker.enable', { mountPoint: 'c:', encryptionMethod: 'XtsAes128', evil: 1 }), { mountPoint: 'C:', encryptionMethod: 'XtsAes128', usedSpaceOnly: true });
+    assert.throws(() => ops.validateParams('bitlocker.enable', { mountPoint: 'C:\\Windows' }));
+    assert.throws(() => ops.validateParams('bitlocker.suspend', { mountPoint: 'C:', rebootCount: 0 }), /explicitly/);
+    assert.equal(ops.validateParams('bitlocker.suspend', { mountPoint: 'C:', rebootCount: 0, indefinite: true }).rebootCount, 0);
+    assert.throws(() => ops.validateParams('defender.setPreference', { name: 'ExclusionPath', value: 'C:\\' }), /not managed/);
+    assert.throws(() => ops.validateParams('defender.asr', { ruleId: '75668c1f-73b5-4cf0-bb93-3ecf5cb7cc84', action: 'Warn' }), /Warn/);
+    assert.throws(() => ops.validateParams('nope', {}), /Unsupported/);
+});
+
+test('dangerous Defender exclusions are refused', () => {
+    for (const value of ['C:\\', 'C:', 'C:\\*', '*', '%SystemDrive%\\']) {
+        assert.throws(() => ops.validateExclusion({ action: 'add', kind: 'path', value }), /entire drive/, value);
+    }
+    assert.deepEqual(ops.validateExclusion({ action: 'add', kind: 'path', value: 'D:\\Builds\\cache' }), { action: 'add', kind: 'path', value: 'D:\\Builds\\cache' });
+    assert.equal(ops.validateExclusion({ action: 'remove', kind: 'path', value: 'C:\\' }).action, 'remove', 'removing a bad exclusion is allowed');
+});
+
+test('firewall rule validation rejects unsafe or malformed input', () => {
+    const rule = ops.validateRule({ displayName: 'Web', direction: 'Inbound', action: 'Allow', profiles: 'Domain,Private', protocol: 'TCP', localPorts: '80, 443, 8000-8100', remoteAddresses: '10.0.0.0/8, LocalSubnet', program: 'C:\\Apps\\web.exe' }, false);
+    assert.deepEqual(rule.localPorts, ['80', '443', '8000-8100']);
+    assert.deepEqual(rule.profiles, ['Domain', 'Private']);
+    assert.throws(() => ops.validateRule({ displayName: 'x', direction: 'Inbound', action: 'Allow', protocol: 'ICMPv4', localPorts: '80' }, false), /TCP or UDP/);
+    assert.throws(() => ops.validateRule({ displayName: 'x', direction: 'Sideways', action: 'Allow' }, false));
+    assert.throws(() => ops.validateRule({ displayName: 'x', direction: 'Inbound', action: 'Allow', localPorts: '70000' }, false));
+    assert.throws(() => ops.validateRule({ displayName: 'x', direction: 'Inbound', action: 'Allow', program: 'evil.exe" & calc' }, false));
+    assert.throws(() => ops.validateRule({ displayName: 'x', direction: 'Inbound', action: 'Allow', remoteAddresses: '10.0.0.0/99' }, false));
+    assert.deepEqual(ops.validateRule({ enabled: false }, true), { enabled: false });
+});
+
+test('confirmation levels are enforced on the server', () => {
+    assert.throws(() => ops.checkConfirmation('bitlocker.disable', { confirm: true }), /DISABLE BITLOCKER/);
+    assert.doesNotThrow(() => ops.checkConfirmation('bitlocker.disable', { confirmText: 'DISABLE BITLOCKER' }));
+    assert.throws(() => ops.checkConfirmation('firewall.deleteRule', {}), /confirmed/);
+    assert.doesNotThrow(() => ops.checkConfirmation('refresh', {}));
+    assert.equal(ops.CATALOG['bitlocker.disable'].bulk, false, 'decryption is never a bulk operation');
+});
+
+test('ASR catalog has unique valid GUIDs', () => {
+    const ids = C.ASR_RULES.map((r) => r.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});

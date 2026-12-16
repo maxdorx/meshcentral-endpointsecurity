@@ -1,0 +1,429 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { createHarness, createDevice, snapshot, VALID_PASSWORDS, ADMIN, siteAdmin, helpdesk, tempDir } = require('./helpers');
+const { Vault } = require('../lib/vault');
+
+const NODE = 'node//pc1';
+const MESH = 'mesh//g1';
+
+async function setup(options) {
+    const h = createHarness(options);
+    await h.service.initVault();
+    return h;
+}
+
+function ops(device) { return device.calls.map((c) => c.op); }
+
+test('vault is created on first start and recovery keys are stored encrypted', async () => {
+    const h = await setup();
+    const device = createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[0] }] });
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    assert.equal(result.escrowed, 1);
+    const stored = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey');
+    assert.ok(stored.envelope && stored.escrowVerifiedAt);
+    assert.equal(JSON.stringify(h.db.docs.get(stored._id)).includes(VALID_PASSWORDS[0]), false, 'plaintext never reaches the database');
+    assert.ok(fs.existsSync(path.join(h.dir, 'vault', 'vault-keys.json')));
+});
+
+test('a missing vault key file with existing escrow records blocks escrow instead of creating a new key', async () => {
+    const h = createHarness();
+    h.db.docs.set('eskey//abc', { _id: 'eskey//abc', type: 'eskey', domain: '', nodeid: NODE, protectorId: '{X}' });
+    const status = await h.service.initVault();
+    assert.equal(status.state, 'missing');
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[0] }] }));
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} }), /vault key file is missing/);
+});
+
+test('enable BitLocker: escrow, read-back and device verification happen before encryption', async () => {
+    const h = await setup();
+    const device = createDevice();
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.enable', params: { mountPoint: 'C:', encryptionMethod: 'XtsAes256' }, confirmText: 'ENABLE BITLOCKER' });
+    const sequence = ops(device);
+    const enableAt = sequence.indexOf('bitlocker.enable');
+    assert.ok(enableAt > 0, sequence.join(','));
+    assert.ok(sequence.indexOf('bitlocker.addRecoveryPassword') < enableAt);
+    assert.ok(sequence.indexOf('bitlocker.verifyRecoveryPassword') < enableAt);
+    const enableCall = device.calls[enableAt];
+    assert.equal(enableCall.params.requiredRecoveryProtectorIds.length, 1);
+    assert.equal(result.restartRequired, true);
+    const key = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey');
+    assert.ok(key.deviceVerifiedAt, 'device confirmed the escrowed password');
+});
+
+test('enable BitLocker is refused without touching the device when the escrowed key cannot be verified', async () => {
+    const h = await setup();
+    const device = createDevice();
+    device.corruptVerify = true;
+    h.addNode(NODE, MESH, device);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.enable', params: { mountPoint: 'C:' }, confirmText: 'ENABLE BITLOCKER' }), /could not confirm/);
+    assert.equal(ops(device).includes('bitlocker.enable'), false);
+    const audit = Array.from(h.db.docs.values()).filter((d) => d.type === 'esaudit' && d.action === 'bitlocker.enable');
+    assert.equal(audit[0].outcome, 'failure');
+});
+
+test('enable BitLocker is refused when policy requires preboot authentication or the TPM is not ready', async () => {
+    for (const mutate of [
+        (s) => { s.bitlocker.policy.prebootAuthRequired = true; },
+        (s) => { s.tpm.ready = false; },
+        (s) => { s.tpm = { present: false }; },
+        (s) => { s.platform.languageMode = 'ConstrainedLanguage'; }
+    ]) {
+        const h = await setup();
+        const snap = snapshot();
+        mutate(snap);
+        const device = createDevice({ snapshot: snap });
+        h.addNode(NODE, MESH, device);
+        await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.enable', params: { mountPoint: 'C:' }, confirmText: 'ENABLE BITLOCKER' }), /not enabled/);
+        assert.deepEqual(ops(device).filter((o) => o !== 'collect'), [], 'nothing but collection ran');
+    }
+});
+
+test('enable activates a volume waiting for activation only after its recovery password is escrowed and verified', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    Object.assign(snap.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 0, encryptionMethod: 6 });
+    const device = createDevice({ snapshot: snap });
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.enable', params: { mountPoint: 'C:', encryptionMethod: 'XtsAes256' }, confirmText: 'ENABLE BITLOCKER' });
+    assert.equal(result.activated, true);
+    assert.equal(result.restartRequired, false);
+    assert.equal(result.encryptionMethod, 'XtsAes128', 'the existing method is reported, not the requested one');
+    const sequence = ops(device);
+    assert.ok(sequence.indexOf('bitlocker.verifyRecoveryPassword') >= 0 && sequence.indexOf('bitlocker.verifyRecoveryPassword') < sequence.indexOf('bitlocker.enable'));
+    const keys = Array.from(h.db.docs.values()).filter((d) => d.type === 'eskey');
+    assert.equal(keys.length, 1);
+});
+
+test('enable uses the Group Policy encryption method when one is configured', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    snap.bitlocker.policy.osMethodPolicy = 6;
+    const device = createDevice({ snapshot: snap });
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.enable', params: { mountPoint: 'C:', encryptionMethod: 'XtsAes256' }, confirmText: 'ENABLE BITLOCKER' });
+    assert.equal(result.encryptionMethod, 'XtsAes128');
+    assert.equal(device.calls.find((c) => c.op === 'bitlocker.enable').params.encryptionMethod, 'XtsAes128');
+});
+
+test('rotation removes old passwords only after the new one is escrowed and verified, and keeps history', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    Object.assign(snap.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 1, encryptionMethod: 7 });
+    const oldId = '{11111111-2222-3333-4444-555555555555}';
+    const device = createDevice({ snapshot: snap, protectors: [{ id: '{TTTTTTTT-0000-0000-0000-000000000001}', type: 'Tpm' }, { id: oldId, type: 'RecoveryPassword', password: VALID_PASSWORDS[2] }] });
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.rotate', params: { mountPoint: 'C:' }, confirm: true });
+    assert.equal(result.retired, 1);
+    const sequence = ops(device);
+    assert.ok(sequence.lastIndexOf('bitlocker.verifyRecoveryPassword') < sequence.indexOf('bitlocker.removeRecoveryProtector'));
+    const removal = device.calls.find((c) => c.op === 'bitlocker.removeRecoveryProtector');
+    assert.equal(removal.params.protectorId, oldId);
+    assert.notEqual(removal.params.keepProtectorId, oldId);
+    const keys = Array.from(h.db.docs.values()).filter((d) => d.type === 'eskey');
+    assert.equal(keys.length, 2, 'the old key is retained');
+    assert.equal(keys.find((k) => k.protectorId === oldId).status, 'superseded');
+});
+
+test('rotation keeps the old password when the new one fails verification', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    Object.assign(snap.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 1 });
+    const device = createDevice({ snapshot: snap, protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[2] }] });
+    device.corruptVerify = true;
+    h.addNode(NODE, MESH, device);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.rotate', params: { mountPoint: 'C:' }, confirm: true }), /old passwords were kept/);
+    assert.equal(ops(device).includes('bitlocker.removeRecoveryProtector'), false);
+});
+
+test('TPM operations prove escrow of encrypted volumes first', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    Object.assign(snap.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 1 });
+    snap.tpm.ready = false;
+    const device = createDevice({ snapshot: snap, protectors: [{ id: '{TTTTTTTT-0000-0000-0000-000000000001}', type: 'Tpm' }] });
+    h.addNode(NODE, MESH, device);
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'tpm.initialize', params: {}, confirm: true });
+    const sequence = ops(device);
+    assert.ok(sequence.indexOf('bitlocker.verifyRecoveryPassword') < sequence.indexOf('tpm.initialize'), sequence.join(','));
+});
+
+test('recovery key reveal requires the permission, full device-group rights and a reason, and is audited', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    const key = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey');
+
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x00020000 | 0x8);
+    h.permissionSets.set(helpdesk._id, ['can_view', 'can_view_recovery_keys']);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id, reason: 'ticket 42' }), /full rights/);
+    h.rights.set(`${helpdesk._id}|${MESH}`, ADMIN);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id, reason: '' }), /reason/);
+    const revealed = await h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id, reason: 'ticket 42' });
+    assert.equal(revealed.password, VALID_PASSWORDS[1]);
+    h.permissionSets.set(helpdesk._id, ['can_view']);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id, reason: 'ticket 43' }), /permission/);
+
+    const audits = Array.from(h.db.docs.values()).filter((d) => d.type === 'esaudit' && d.action === 'keys.reveal');
+    assert.deepEqual(audits.map((a) => a.outcome).sort(), ['refused', 'refused', 'success']);
+    assert.ok(audits.every((a) => !JSON.stringify(a).includes(VALID_PASSWORDS[1])), 'audit entries never contain the key');
+    assert.ok(h.events.some((e) => /keys.reveal success/.test(e.msg)), 'mirrored into the MeshCentral device event log');
+});
+
+test('keys stay available after the device is deleted from MeshCentral', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    h.db.docs.delete(NODE);
+    h.setOffline(NODE);
+    h.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    const search = await h.call(siteAdmin, { pluginaction: 'keys.search', query: '11111111' });
+    assert.equal(search.keys.length, 1);
+    const revealed = await h.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: search.keys[0].id, reason: 'device lost' });
+    assert.equal(revealed.password, VALID_PASSWORDS[1]);
+    const dashboard = await h.call(siteAdmin, { pluginaction: 'dashboard' });
+    assert.equal(dashboard.rows.find((r) => r.nodeid === NODE).removed, true);
+});
+
+test('device rights and domains isolate data', async () => {
+    const h = await setup({ domains: ['', 'other'], meshes: ['mesh//g1', 'mesh/other/g2'] });
+    h.addNode(NODE, MESH, createDevice());
+    h.addNode('node/other/pc9', 'mesh/other/g2', createDevice());
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x8);
+    const dashboard = await h.call(helpdesk, { pluginaction: 'dashboard' });
+    assert.deepEqual(dashboard.rows.map((r) => r.nodeid), [NODE]);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'device', nodeid: 'node/other/pc9' }), /Invalid device/);
+    h.rights.delete(`${helpdesk._id}|${MESH}`);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'device', nodeid: NODE }), /not accessible/);
+});
+
+test('management needs the plugin permission and remote-command device rights', async () => {
+    const h = await setup();
+    const device = createDevice();
+    h.addNode(NODE, MESH, device);
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x8 | 0x100);
+    h.permissionSets.set(helpdesk._id, ['can_view', 'can_manage_defender']);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'defender.updateSignatures', params: {} }), /device-group rights/);
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x00020000);
+    await h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'defender.updateSignatures', params: {} });
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} }), /Permission denied/);
+});
+
+test('firewall changes are committed only after the device confirms connectivity', async () => {
+    const h = await setup();
+    const device = createDevice();
+    h.addNode(NODE, MESH, device);
+    const result = await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'firewall.createRule', params: { rule: { displayName: 'Web', direction: 'Inbound', action: 'Allow', protocol: 'TCP', localPorts: '443' } }, confirm: true });
+    assert.equal(result.committed, true);
+    const apply = device.calls.find((c) => c.op === 'firewall.apply');
+    const commit = device.calls.find((c) => c.op === 'firewall.commit');
+    assert.equal(apply.params.change.kind, 'createRule');
+    assert.equal(apply.params.connectivityTest, true);
+    assert.equal(apply.params.rollbackSeconds, 180);
+    assert.equal(commit.params.token, apply.params.token);
+});
+
+test('a refused firewall change is reported and never committed', async () => {
+    const h = await setup();
+    const device = createDevice();
+    device.handlers['firewall.apply'] = () => ({ ok: false, error: 'This block rule would stop MeshAgent from reaching the MeshCentral server.', code: 'agent-lockout' });
+    h.addNode(NODE, MESH, device);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'firewall.createRule', params: { rule: { displayName: 'Block all', direction: 'Outbound', action: 'Block' } }, confirm: true }), /MeshAgent/);
+    assert.equal(ops(device).includes('firewall.commit'), false);
+});
+
+test('offline devices: safe operations queue and re-check the requester when they run', async () => {
+    const h = await setup({ users: { [helpdesk._id]: helpdesk } });
+    const device = createDevice();
+    h.addNode(NODE, MESH, device);
+    h.setOffline(NODE);
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x00020000);
+    h.permissionSets.set(helpdesk._id, ['can_view', 'can_manage_defender']);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'defender.updateSignatures', params: {} }), /Queue/);
+    const queued = await h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'defender.updateSignatures', params: {}, queueIfOffline: true });
+    assert.equal(queued.queued, true);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'firewall.deleteRule', params: { name: 'x' }, confirm: true }), /Permission denied|online/);
+
+    // Rights revoked before reconnect: the queued item is dropped, not run.
+    h.rights.delete(`${helpdesk._id}|${MESH}`);
+    h.addNode(NODE, MESH, device);
+    await h.service._internal.processQueue('');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(ops(device).includes('defender.updateSignatures'), false);
+    assert.ok(Array.from(h.db.docs.values()).some((d) => d.type === 'esaudit' && /dropped/.test(d.action)));
+});
+
+test('queued operation runs when the device reconnects', async () => {
+    const h = await setup({ users: { [helpdesk._id]: helpdesk } });
+    const device = createDevice();
+    h.addNode(NODE, MESH, device);
+    h.setOffline(NODE);
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0x00020000);
+    h.permissionSets.set(helpdesk._id, ['can_view', 'can_manage_defender']);
+    await h.call(helpdesk, { pluginaction: 'operation', nodeid: NODE, op: 'defender.updateSignatures', params: {}, queueIfOffline: true });
+    h.addNode(NODE, MESH, device);
+    await h.service._internal.processQueue('');
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(ops(device).includes('defender.updateSignatures'));
+});
+
+test('bulk: refuses non-bulk operations and reports per-device progress', async () => {
+    const h = await setup();
+    const a = createDevice(); const b = createDevice();
+    h.addNode('node//a', MESH, a);
+    h.addNode('node//b', MESH, b);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'bulk', op: 'bitlocker.disable', nodeids: ['node//a'], params: { mountPoint: 'C:' }, confirmText: 'DISABLE BITLOCKER' }), /cannot run in bulk/);
+    const progress = [];
+    const started = await h.call(siteAdmin, { pluginaction: 'bulk', op: 'refresh', nodeids: ['node//a', 'node//b', 'node//missing'], params: {} }, (e) => progress.push(e));
+    assert.equal(started.accepted, 2);
+    assert.equal(started.refused.length, 1);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(progress.length, 2);
+    assert.ok(progress.every((p) => p.outcome.ok));
+});
+
+test('agent replies are accepted only from the node that was asked', async () => {
+    const h = await setup();
+    let captured = null;
+    h.addNode(NODE, MESH, null);
+    h.agents.set(NODE, { send(json) { captured = JSON.parse(json); } });
+    const pending = h.service._internal.bridge.request(NODE, 'collect', {}, { timeoutMs: 300 });
+    await new Promise((r) => setImmediate(r));
+    assert.match(captured.rid, /^[0-9a-f]{32}$/);
+    assert.equal(h.service.handleAgent({ pluginaction: 'result', rid: captured.rid, ok: true, data: {} }, 'node//intruder'), false);
+    assert.equal(h.service.handleAgent({ pluginaction: 'result', rid: captured.rid, ok: true, data: { fine: true } }, NODE), true);
+    const reply = await pending;
+    assert.equal(reply.data.fine, true);
+});
+
+test('policy changes re-evaluate compliance and group policies replace the global one', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice());
+    h.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    let detail = await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE });
+    assert.equal(detail.state.compliance.overall, 'noncompliant');
+    const policies = await h.call(siteAdmin, { pluginaction: 'policies' });
+    const relaxed = policies.defaults;
+    relaxed.bitlocker.requireOsProtected = false;
+    relaxed.bitlocker.requireKeyEscrow = false;
+    relaxed.bitlocker.requireTpmProtector = false;
+    await h.call(siteAdmin, { pluginaction: 'policy.save', scope: 'group', meshid: MESH, policy: relaxed });
+    detail = await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE });
+    assert.equal(detail.policy.source, 'group');
+    assert.equal(detail.state.compliance.overall, 'compliant', JSON.stringify(detail.state.compliance.checks.filter((c) => c.status === 'fail')));
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'policy.save', scope: 'global', policy: relaxed }), /Permission denied/);
+});
+
+test('automatic remediation needs the server switch and the policy opt-in', async () => {
+    const h = await setup();
+    const snap = snapshot();
+    snap.defender.status.signatureAgeDays = 30;
+    const device = createDevice({ snapshot: snap });
+    h.addNode(NODE, MESH, device);
+    h.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    const policy = (await h.call(siteAdmin, { pluginaction: 'policies' })).defaults;
+    policy.remediation = { mode: 'automatic', actions: { updateSignatures: true } };
+    await h.call(siteAdmin, { pluginaction: 'policy.save', scope: 'global', policy });
+    await h.service.tick();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(ops(device).includes('defender.updateSignatures'), false, 'server-wide switch is off by default');
+
+    const settings = Object.assign({}, (await h.call(siteAdmin, { pluginaction: 'bootstrap' })).settings, { autoRemediationEnabled: true });
+    await h.call(siteAdmin, { pluginaction: 'settings.save', settings });
+    const state = Array.from(h.db.docs.values()).find((d) => d.type === 'esstate');
+    state.collectedAt = 0; state.lastAttemptAt = 0;
+    h.db.docs.set(state._id, state);
+    await h.service.tick({ force: true });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(ops(device).includes('defender.updateSignatures'));
+    assert.ok(Array.from(h.db.docs.values()).some((d) => d.type === 'esaudit' && d.action === 'defender.updateSignatures' && d.username === 'Automatic remediation'));
+});
+
+test('MeshCentral native sysinfo keys are imported for offline coverage', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice());
+    h.db.docs.set(`si${NODE}`, { _id: `si${NODE}`, type: 'sysinfo', domain: '', hardware: { windows: { bitlocker: { '{99999999-2222-3333-4444-555555555555}': { rp: VALID_PASSWORDS[0], t: 1 } }, volumes: { C: { identifier: '{99999999-2222-3333-4444-555555555555}' } } } } });
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    const key = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey');
+    assert.equal(key.source, 'meshcentral');
+    assert.equal(key.mountPoint, 'C:');
+    assert.equal(key.deviceVerifiedAt, undefined, 'imported keys are not claimed as device-verified');
+});
+
+test('backup and restore round trip, including the passphrase-protected vault key', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    // Every record kind must survive the round trip (settings once broke the id check).
+    const settings = Object.assign({}, (await h.call(siteAdmin, { pluginaction: 'bootstrap' })).settings, { refreshIntervalHours: 4 });
+    await h.call(siteAdmin, { pluginaction: 'settings.save', settings });
+    await h.call(siteAdmin, { pluginaction: 'policy.save', scope: 'global', policy: (await h.call(siteAdmin, { pluginaction: 'policies' })).defaults });
+    await h.call(siteAdmin, { pluginaction: 'exception.save', nodeid: NODE, check: 'tpm.version', reason: 'legacy hardware' });
+    h.db.docs.set('essettings/', { _id: 'essettings/', type: 'essettings', domain: '', settings: {} }); // malformed legacy id
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'backup.export' }), /Permission denied/);
+    const exported = await h.call(siteAdmin, { pluginaction: 'backup.export', includeAudit: true, includeVaultKey: true, passphrase: 'a long backup passphrase' });
+    assert.equal(JSON.stringify(exported.backup).includes(VALID_PASSWORDS[1]), false);
+    assert.equal(exported.skippedRecords, 1, 'malformed records are left out so the backup stays restorable');
+
+    const fresh = createHarness();
+    await assert.rejects(fresh.call(siteAdmin, { pluginaction: 'backup.restore', backup: exported.backup, passphrase: 'a long backup passphrase', confirmText: 'nope' }), /RESTORE ENDPOINT SECURITY/);
+    const tampered = JSON.parse(JSON.stringify(exported.backup));
+    tampered.records[0].domain = 'x';
+    await assert.rejects(fresh.call(siteAdmin, { pluginaction: 'backup.restore', backup: tampered, passphrase: 'a long backup passphrase', confirmText: 'RESTORE ENDPOINT SECURITY' }), /checksum/);
+    const restored = await fresh.call(siteAdmin, { pluginaction: 'backup.restore', backup: exported.backup, passphrase: 'a long backup passphrase', confirmText: 'RESTORE ENDPOINT SECURITY' });
+    assert.equal(restored.undecryptable, 0);
+    const kinds = new Set(exported.backup.records.map((r) => r.type));
+    for (const kind of ['essettings', 'espolicy', 'esexception', 'eskey', 'esaudit']) assert.ok(kinds.has(kind), kind);
+    assert.equal((await fresh.call(siteAdmin, { pluginaction: 'bootstrap' })).settings.refreshIntervalHours, 4);
+    fresh.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    const key = (await fresh.call(siteAdmin, { pluginaction: 'keys.search', query: '' })).keys[0];
+    assert.equal((await fresh.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: key.id, reason: 'restore test' })).password, VALID_PASSWORDS[1]);
+});
+
+test('vault rotation re-encrypts every record and keeps them readable', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    const before = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey').envelope.kid;
+    const result = await h.call(siteAdmin, { pluginaction: 'vault.rotate' });
+    assert.equal(result.reencrypted, 1);
+    const after = Array.from(h.db.docs.values()).find((d) => d.type === 'eskey');
+    assert.notEqual(after.envelope.kid, before);
+    h.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: after._id, reason: 'rotation test' })).password, VALID_PASSWORDS[1]);
+    void tempDir; void Vault;
+});
+
+test('plugin records survive MeshCentral startup cleanup and device-group deletion on every backend', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    await h.call(siteAdmin, { pluginaction: 'policy.save', scope: 'global', policy: (await h.call(siteAdmin, { pluginaction: 'policies' })).defaults });
+    await h.call(siteAdmin, { pluginaction: 'policy.save', scope: 'group', meshid: MESH, policy: (await h.call(siteAdmin, { pluginaction: 'policies' })).defaults });
+    await h.call(siteAdmin, { pluginaction: 'exception.save', nodeid: NODE, check: 'tpm.version', reason: 'legacy hardware' });
+    const own = () => Array.from(h.db.docs.values()).filter((d) => /^es/.test(d.type));
+    const before = own().length;
+    for (const doc of own()) for (const field of ['meshid', 'nodeid', 'email']) assert.equal(Object.prototype.hasOwnProperty.call(doc, field), false, `${doc._id} stores ${field}`);
+
+    // MeshCentral db.cleanup() on NeDB/MongoDB: remove({ meshid: { $exists: true, $nin: meshlist } })
+    const meshlist = []; // the device group was deleted
+    for (const [id, doc] of h.db.docs) if (Object.prototype.hasOwnProperty.call(doc, 'meshid') && !meshlist.includes(doc.meshid)) h.db.docs.delete(id);
+    // RemoveMeshDocuments(meshid) on NeDB/MongoDB, and SQL 'DELETE FROM main WHERE extra = meshid' / extra LIKE 'mesh/%'
+    for (const [id, doc] of h.db.docs) {
+        const extra = doc.meshid || (doc.email ? `email/${doc.email}` : null) || doc.nodeid || null;
+        if (doc.meshid === MESH || extra === MESH || (extra && extra.startsWith('mesh/') && !meshlist.includes(extra))) h.db.docs.delete(id);
+    }
+    assert.equal(own().length, before, 'no plugin record was removed');
+    const key = (await h.call(siteAdmin, { pluginaction: 'keys.search', query: '11111111' })).keys[0];
+    assert.equal(key.nodeid, NODE, 'fields map back on read');
+    assert.equal(key.meshid, MESH);
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: key.id, reason: 'group deleted' })).password, VALID_PASSWORDS[1]);
+});

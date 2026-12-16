@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endpoint Security</title>
+<link id="esTheme" rel="stylesheet">
+<style>
+:root {
+    color-scheme: dark light;
+    --es-accent: #168fbd;
+    --es-border: rgba(128,128,128,.35);
+    --es-muted: #9aa0a6;
+    --es-surface: rgba(128,128,128,.12);
+    --es-fg: #e8e8e8;
+    --es-bg: #1f1f1f;
+    --es-on-accent: #fff;
+    --es-ok: #3fb27f; --es-warn: #e0a800; --es-bad: #e5534b; --es-info: #4aa3df;
+    --es-gutter: 20px;
+}
+html.es-light { color-scheme: light; --es-fg: #171717; --es-accent: #0b6e99; --es-border: rgba(0,0,0,.2); --es-muted: #5f6368; --es-surface: rgba(0,0,0,.045); --es-ok: #1a7f4b; --es-warn: #8a6100; --es-bad: #b42318; --es-info: #075985; }
+* { box-sizing: border-box; }
+h1, h2, h3, h4, h5, h6, p, label, table, thead, tbody, tr, th, td, dl, dt, dd, li, legend, small { color: inherit; }
+html, body { height: 100%; overflow: hidden; }
+body { margin: 0; padding: 14px var(--es-gutter) 0; background: var(--es-bg); color: var(--es-fg); font-family: var(--bs-body-font-family, Arial, sans-serif); font-size: 14px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--es-accent); outline-offset: 2px; }
+.es-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.es-header { display: flex; gap: 14px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.es-title { margin: 0; font-size: 24px; font-weight: 650; }
+.es-sub { color: var(--es-muted); margin-top: 2px; font-size: 13px; }
+.es-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.es-btn { border: 1px solid var(--es-border); border-radius: 5px; padding: 6px 11px; background: var(--bs-secondary-bg, #343a40); cursor: pointer; white-space: nowrap; }
+html.es-light .es-btn { background: #f3f3f3; color: #171717; }
+.es-btn:hover { filter: brightness(1.08); }
+.es-btn.primary { background: var(--es-accent); border-color: var(--es-accent); color: var(--es-on-accent); }
+.es-btn.danger { background: var(--bs-danger, #b02a37); border-color: var(--bs-danger, #b02a37); color: #fff; }
+.es-btn.small { padding: 3px 8px; font-size: 12px; }
+.es-btn.link { background: transparent; border-color: transparent; color: var(--es-accent); padding: 2px 4px; }
+.es-btn:disabled { opacity: .5; cursor: not-allowed; }
+.es-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--es-border); margin-bottom: 12px; flex-wrap: wrap; }
+.es-tab { border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; background: transparent; cursor: pointer; font-weight: 650; }
+.es-tab.active { border-bottom-color: var(--es-accent); color: var(--es-accent); }
+.es-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 18px; margin-right: calc(0px - var(--es-gutter)); padding-right: var(--es-gutter); }
+.es-cards { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--es-border); border-radius: 10px; background: var(--es-surface); margin-bottom: 12px; }
+.es-card { flex: 1 1 120px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 11px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; text-align: left; }
+.es-card:hover, .es-card.active { background: rgba(64,160,210,.13); }
+.es-card-label { color: var(--es-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .035em; }
+.es-card-value { font-size: 20px; font-weight: 700; }
+.es-card.bad .es-card-value { color: var(--es-bad); } .es-card.warn .es-card-value { color: var(--es-warn); } .es-card.ok .es-card-value { color: var(--es-ok); }
+.es-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 9px; border: 1px solid var(--es-border); border-radius: 10px 10px 0 0; background: var(--es-surface); }
+.es-spacer { flex: 1 1 auto; }
+.es-input, .es-select, .es-textarea { border: 1px solid var(--es-border); border-radius: 5px; padding: 6px 8px; background: var(--es-bg); }
+html.es-light .es-input, html.es-light .es-select, html.es-light .es-textarea { background: #fff; color: #171717; }
+.es-textarea { width: 100%; min-height: 70px; resize: vertical; }
+.es-table-wrap { border: 1px solid var(--es-border); border-top: 0; border-radius: 0 0 10px 10px; overflow: auto; }
+.es-table-wrap.standalone { border-top: 1px solid var(--es-border); border-radius: 10px; }
+.es-table { width: 100%; border-collapse: collapse; }
+.es-table th { position: sticky; top: 0; z-index: 1; background: var(--bs-secondary-bg, #333); text-align: left; padding: 7px 9px; white-space: nowrap; font-size: 13px; }
+html.es-light .es-table th { background: #e5e5e5; color: #171717; }
+.es-table td { border-top: 1px solid var(--es-border); padding: 6px 9px; vertical-align: middle; }
+.es-table tbody tr.clickable { cursor: pointer; }
+.es-table tbody tr.clickable:hover { background: rgba(64,160,210,.1); }
+.es-muted { color: var(--es-muted); }
+.es-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.es-badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+.es-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.es-badge.ok { color: var(--es-ok); background: color-mix(in srgb, var(--es-ok) 14%, transparent); }
+.es-badge.bad { color: var(--es-bad); background: color-mix(in srgb, var(--es-bad) 14%, transparent); }
+.es-badge.warn { color: var(--es-warn); background: color-mix(in srgb, var(--es-warn) 16%, transparent); }
+.es-badge.info { color: var(--es-info); background: color-mix(in srgb, var(--es-info) 14%, transparent); }
+.es-badge.none { color: var(--es-muted); background: var(--es-surface); }
+.es-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; }
+.es-section { border: 1px solid color-mix(in srgb, var(--es-border) 75%, transparent); border-radius: 10px; background: var(--es-surface); padding: 14px; margin-bottom: 12px; }
+.es-section h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.es-section h3 { font-size: 14px; margin: 14px 0 6px; }
+.es-fields { display: grid; grid-template-columns: 190px 1fr; gap: 6px 12px; margin: 0; }
+.es-fields dt { color: var(--es-muted); } .es-fields dd { margin: 0; word-break: break-word; }
+.es-note { padding: 9px 11px; border-radius: 7px; margin: 8px 0; border-left: 3px solid var(--es-info); background: color-mix(in srgb, var(--es-info) 9%, transparent); }
+.es-note.warn { border-left-color: var(--es-warn); background: color-mix(in srgb, var(--es-warn) 10%, transparent); }
+.es-note.bad { border-left-color: var(--es-bad); background: color-mix(in srgb, var(--es-bad) 10%, transparent); }
+.es-empty { padding: 36px 14px; text-align: center; color: var(--es-muted); }
+.es-hidden { display: none !important; }
+.es-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.es-field { display: flex; flex-direction: column; gap: 4px; }
+.es-field.full { grid-column: 1 / -1; }
+.es-field > label, .es-label { color: var(--es-muted); font-size: 12px; }
+.es-check { display: flex; align-items: center; gap: 7px; margin: 4px 0; }
+.es-modal-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.62); }
+.es-modal { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; border: 1px solid var(--es-border); border-radius: 12px; background: var(--es-bg); box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+.es-modal.wide { width: min(1000px, 100%); }
+.es-modal-head, .es-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; position: sticky; background: var(--es-bg); z-index: 2; }
+.es-modal-head { top: 0; border-bottom: 1px solid var(--es-border); } .es-modal-foot { bottom: 0; border-top: 1px solid var(--es-border); justify-content: flex-end; }
+.es-modal-head h2 { margin: 0; font-size: 18px; }
+.es-modal-body { padding: 15px; }
+.es-close { border: 0; background: transparent; font-size: 22px; cursor: pointer; }
+.es-toast { position: fixed; right: 16px; bottom: 16px; max-width: 460px; padding: 11px 14px; border-radius: 7px; background: #222; color: #fff; box-shadow: 0 4px 22px rgba(0,0,0,.35); z-index: 70; display: none; white-space: pre-wrap; }
+.es-toast.error { background: #842029; }
+.es-busy { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding: 22px; background: rgba(0,0,0,.32); cursor: progress; }
+.es-busy-card { width: min(460px, 100%); padding: 12px 15px; border: 1px solid var(--es-border); border-radius: 10px; background: var(--es-bg); box-shadow: 0 12px 36px rgba(0,0,0,.45); }
+.es-progress { height: 4px; overflow: hidden; border-radius: 999px; background: var(--es-surface); margin-top: 9px; }
+.es-progress::after { content: ''; display: block; width: 38%; height: 100%; background: var(--es-accent); animation: es-p 1.15s ease-in-out infinite; }
+@keyframes es-p { from { transform: translateX(-105%); } to { transform: translateX(265%); } }
+@media (prefers-reduced-motion: reduce) { .es-progress::after { width: 100%; animation: none; } }
+.es-secret { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: .04em; padding: 12px; border: 1px dashed var(--es-border); border-radius: 8px; text-align: center; user-select: all; word-break: break-all; }
+.es-pill-row { display: flex; gap: 5px; flex-wrap: wrap; }
+@media (max-width: 760px) { :root { --es-gutter: 10px; } .es-header { flex-direction: column; align-items: flex-start; } .es-form { grid-template-columns: 1fr; } .es-fields { grid-template-columns: 130px 1fr; } }
+</style>
+</head>
+<body>
+<div class="es-shell" id="esRoot" aria-busy="false">
+    <div class="es-header">
+        <div>
+            <h1 class="es-title" id="esTitle">Security</h1>
+            <div class="es-sub" id="esSubtitle">Endpoint Security</div>
+        </div>
+        <div class="es-actions" id="esHeaderActions"></div>
+    </div>
+    <nav class="es-tabs" id="esTabs" role="tablist"></nav>
+    <main class="es-body" id="esBody"></main>
+</div>
+<div class="es-toast" id="esToast" role="status" aria-live="polite"></div>
+<div class="es-busy es-hidden" id="esBusy"><div class="es-busy-card"><div id="esBusyText">Working…</div><div class="es-progress"></div></div></div>
+<script>window.ES_BOOT = {{{boot}}};</script>
+<script>
+(function () {
+'use strict';
+var boot = window.ES_BOOT || {};
+var S = {
+    info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {},
+    filter: { mesh: '', search: '', status: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
+};
+var prefix = (boot.mode || 'x') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+// ---------- DOM helpers ----------
+function $(id) { return document.getElementById(id); }
+function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') el.textContent = String(v);
+        else if (k === 'class') el.className = v;
+        else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+        else if (k === 'value') el.value = v;
+        else if (k === 'checked') el.checked = Boolean(v);
+        else el.setAttribute(k, v === true ? '' : String(v));
+    });
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    return el;
+}
+function append(el, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) { child.forEach(function (c) { append(el, c); }); return; }
+    el.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)));
+}
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+function can(p) { return S.perms.indexOf(p) >= 0; }
+function fmtDate(v) { if (!v) return '—'; var d = new Date(v); return isNaN(d.getTime()) ? '—' : d.toLocaleString(); }
+function ago(v) {
+    if (!v) return 'never';
+    var s = Math.round((Date.now() - new Date(v).getTime()) / 1000);
+    if (s < 60) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    return Math.round(s / 86400) + ' d ago';
+}
+function yesNo(v) { return v === true ? 'Yes' : v === false ? 'No' : '—'; }
+function badge(kind, label) { return h('span', { class: 'es-badge ' + kind, text: label }); }
+function statusBadge(status) {
+    var map = { compliant: ['ok', 'Compliant'], noncompliant: ['bad', 'Non-compliant'], unknown: ['warn', 'Unknown'], unsupported: ['none', 'Not Windows'], removed: ['none', 'Removed'],
+        pass: ['ok', 'Pass'], fail: ['bad', 'Fail'], na: ['none', 'N/A'], exempt: ['info', 'Exempt'] };
+    var m = map[status] || ['none', status || '—'];
+    return badge(m[0], m[1]);
+}
+function toast(message, error) {
+    var t = $('esToast'); t.textContent = message; t.className = 'es-toast' + (error ? ' error' : ''); t.style.display = 'block';
+    clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.style.display = 'none'; }, error ? 9000 : 5000);
+}
+function setBusy(delta, text) {
+    S.busy = Math.max(0, S.busy + delta);
+    $('esBusy').classList.toggle('es-hidden', S.busy === 0);
+    $('esRoot').setAttribute('aria-busy', S.busy ? 'true' : 'false');
+    if (text) $('esBusyText').textContent = text;
+}
+function download(filename, content, type) {
+    var blob = new Blob([content], { type: type || 'text/plain' });
+    var a = h('a', { href: URL.createObjectURL(blob), download: filename });
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+// ---------- transport ----------
+function request(action, payload, options) {
+    var opts = options || {};
+    return new Promise(function (resolve, reject) {
+        var attempts = 0;
+        function trySend() {
+            var server = window.parent && window.parent.meshserver;
+            if (!server || server.State !== 2 || typeof server.send !== 'function') {
+                if (attempts++ < 80) { setTimeout(trySend, 250); return; }
+                reject(new Error('The MeshCentral connection is unavailable.')); return;
+            }
+            var id = 'es-' + prefix + '-' + (++S.counter);
+            var message = Object.assign({}, payload || {}, { action: 'plugin', plugin: 'endpointsecurity', pluginaction: action, requestId: id });
+            // Longer than the slowest server-side operation (enabling BitLocker chains
+            // several device calls), so only a lost reply times out.
+            var timer = setTimeout(function () {
+                if (!S.pending[id]) return;
+                delete S.pending[id];
+                if (!opts.quiet) setBusy(-1);
+                reject(new Error('No reply from the MeshCentral server. The operation may still finish; refresh the view to see the result.'));
+            }, opts.timeoutMs || 900000);
+            S.pending[id] = { resolve: function (v) { clearTimeout(timer); resolve(v); }, reject: function (e) { clearTimeout(timer); reject(e); }, quiet: opts.quiet };
+            if (!opts.quiet) setBusy(1, opts.busy || 'Working…');
+            server.send(message);
+        }
+        trySend();
+    });
+}
+function receive(message) {
+    if (message && message.event === 'bulkProgress') { onBulkProgress(message.data); return false; }
+    if (!message || !message.requestId || !S.pending[message.requestId]) return false;
+    var p = S.pending[message.requestId];
+    delete S.pending[message.requestId];
+    if (!p.quiet) setBusy(-1);
+    if (message.ok) p.resolve(message.result);
+    else { var e = new Error(message.error || 'The request failed.'); e.code = message.code; p.reject(e); }
+    return true;
+}
+window.EndpointSecurityApp = { receive: receive };
+function fail(error) { toast(error && error.message ? error.message : String(error), true); }
+
+// ---------- theme ----------
+// Colors are taken from MeshCentral only when they are readable on the
+// page background. The classic UI's night mode, for example, paints a black
+// background but leaves the body text color black, so copying colors blindly
+// produced invisible text.
+function parseColor(value) {
+    var v = String(value || '').trim();
+    if (!v || v === 'transparent') return null;
+    var m = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (m) {
+        var x = m[1].length === 3 ? m[1].replace(/(.)/g, '$1$1') : m[1];
+        return [parseInt(x.substr(0, 2), 16), parseInt(x.substr(2, 2), 16), parseInt(x.substr(4, 2), 16), 1];
+    }
+    m = v.match(/^rgba?\(([^)]+)\)$/i);
+    if (!m) return null;
+    var n = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+    if (n.length < 3 || n.slice(0, 3).some(isNaN)) return null;
+    return [n[0], n[1], n[2], n.length > 3 && !isNaN(n[3]) ? n[3] : 1];
+}
+function luminance(c) {
+    var ch = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+function contrast(a, b) { var l1 = luminance(a), l2 = luminance(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); }
+
+function syncTheme() {
+    try {
+        var pd = window.parent.document, pw = window.parent, root = document.documentElement;
+        var parentTheme = pd.getElementById('theme-stylesheet');
+        if (parentTheme && parentTheme.href && $('esTheme').href !== parentTheme.href) $('esTheme').href = parentTheme.href;
+        var mode = pd.documentElement.getAttribute('data-bs-theme');
+        if (mode) root.setAttribute('data-bs-theme', mode);
+        var rs = pw.getComputedStyle(pd.documentElement), bs = pw.getComputedStyle(pd.body);
+        // The background is what actually surrounds this frame: the first opaque
+        // ancestor of the iframe, then the Bootstrap variable, body and page.
+        var bgText = null, bg = null, around = [];
+        for (var el = window.frameElement; el && el.nodeType === 1; el = el.parentElement) around.push(pw.getComputedStyle(el).backgroundColor);
+        around.concat([rs.getPropertyValue('--bs-body-bg'), bs.backgroundColor, rs.backgroundColor]).some(function (candidate) {
+            var c = parseColor(candidate);
+            if (c && c[3] > 0.5) { bg = c; bgText = String(candidate).trim(); return true; }
+            return false;
+        });
+        if (!bg) { bg = [255, 255, 255, 1]; bgText = '#ffffff'; }
+        var light = luminance(bg) > 0.35;
+        root.classList.toggle('es-light', light);
+        root.style.setProperty('--es-bg', bgText);
+        // Text colors must stay readable; otherwise the plugin's own palette for
+        // this light/dark mode applies (inline values would override it).
+        function adopt(name, candidates, minimum) {
+            for (var i = 0; i < candidates.length; i++) {
+                var c = parseColor(candidates[i]);
+                if (c && c[3] > 0.5 && contrast(c, bg) >= minimum) { root.style.setProperty(name, String(candidates[i]).trim()); return; }
+            }
+            root.style.removeProperty(name);
+        }
+        root.style.setProperty('--es-fg', light ? '#171717' : '#e8e8e8');
+        adopt('--es-fg', [rs.getPropertyValue('--bs-body-color'), bs.color], 7);
+        adopt('--es-muted', [rs.getPropertyValue('--bs-secondary-color')], 4.5);
+        adopt('--es-accent', [rs.getPropertyValue('--bs-primary')], 3);
+        var border = parseColor(rs.getPropertyValue('--bs-border-color'));
+        if (border) root.style.setProperty('--es-border', rs.getPropertyValue('--bs-border-color').trim()); else root.style.removeProperty('--es-border');
+        var surface = parseColor(rs.getPropertyValue('--bs-tertiary-bg'));
+        if (surface && contrast(surface, bg) < 1.6) root.style.setProperty('--es-surface', rs.getPropertyValue('--bs-tertiary-bg').trim()); else root.style.removeProperty('--es-surface');
+        if (bs.fontFamily) document.body.style.fontFamily = bs.fontFamily;
+    } catch (error) { /* Theme sync is best effort; the built-in dark palette remains. */ }
+}
+
+// ---------- dialogs ----------
+function dialog(opts) {
+    return new Promise(function (resolve) {
+        var backdrop = h('div', { class: 'es-modal-backdrop', role: 'dialog', 'aria-modal': 'true' });
+        var close = function (value) { backdrop.remove(); document.removeEventListener('keydown', onKey); resolve(value); };
+        var onKey = function (e) { if (e.key === 'Escape') close(null); };
+        var foot = h('div', { class: 'es-modal-foot' });
+        (opts.actions || [{ label: 'Close', value: null }]).forEach(function (a) {
+            foot.appendChild(h('button', { class: 'es-btn ' + (a.kind || ''), text: a.label, onclick: function () {
+                if (a.validate && !a.validate()) return;
+                close(a.value !== undefined ? a.value : (a.collect ? a.collect() : true));
+            } }));
+        });
+        backdrop.appendChild(h('div', { class: 'es-modal' + (opts.wide ? ' wide' : '') },
+            h('div', { class: 'es-modal-head' }, h('h2', { text: opts.title }), h('button', { class: 'es-close', 'aria-label': 'Close', text: '×', onclick: function () { close(null); } })),
+            h('div', { class: 'es-modal-body' }, opts.body), foot));
+        document.body.appendChild(backdrop);
+        document.addEventListener('keydown', onKey);
+        var first = backdrop.querySelector('input, select, textarea, .es-btn.primary, .es-btn.danger');
+        if (first) first.focus();
+    });
+}
+
+// Confirmation adapted to the operation's catalog entry. Resolves to the
+// fields to send ({confirm, confirmText, reason}) or null.
+function confirmOperation(op, summary, extraBody) {
+    var def = S.info.catalog[op] || { confirm: 'confirm', label: op };
+    var reason = h('input', { class: 'es-input', placeholder: 'Optional; recorded in the audit log', maxlength: 500 });
+    var typed = def.confirm !== 'none' && def.confirm !== 'confirm' ? h('input', { class: 'es-input', placeholder: def.confirm, autocomplete: 'off' }) : null;
+    var body = h('div', null,
+        h('p', { text: summary }),
+        extraBody || null,
+        def.risk === 'high' || def.risk === 'critical' ? h('div', { class: 'es-note ' + (def.risk === 'critical' ? 'bad' : 'warn'), text: 'Risk: ' + def.risk + '. Endpoint Security performs safety checks on the server and again on the device before changing anything.' }) : null,
+        typed ? h('div', { class: 'es-field' }, h('label', { text: 'Type ' + def.confirm + ' to confirm' }), typed) : null,
+        h('div', { class: 'es-field', style: 'margin-top:10px' }, h('label', { text: 'Reason' }), reason));
+    if (def.confirm === 'none' && !extraBody) return Promise.resolve({ reason: '' });
+    return dialog({ title: def.label, body: body, actions: [
+        { label: 'Cancel', value: null },
+        { label: def.label, kind: def.risk === 'critical' ? 'danger' : 'primary', validate: function () { if (typed && typed.value !== def.confirm) { toast('Type ' + def.confirm + ' exactly.', true); return false; } return true; },
+          collect: function () { return { confirm: true, confirmText: typed ? typed.value : undefined, reason: reason.value }; } }
+    ] });
+}
+
+function runDeviceOp(op, params, summary, extraBody) {
+    var device = S.device;
+    return confirmOperation(op, summary, extraBody).then(function (c) {
+        if (!c) return null;
+        var payload = Object.assign({ nodeid: device.device.nodeid, op: op, params: params || {} }, c);
+        return request('operation', payload, { busy: S.info.catalog[op].label + '…' }).catch(function (error) {
+            if (error.code === 'offline' && S.info.catalog[op].queue) {
+                return dialog({ title: 'Device offline', body: h('p', { text: 'The device is offline. Queue this operation to run when it reconnects?' }), actions: [{ label: 'Cancel', value: null }, { label: 'Queue', kind: 'primary', value: true }] })
+                    .then(function (ok) { if (!ok) return null; payload.queueIfOffline = true; return request('operation', payload); });
+            }
+            throw error;
+        }).then(function (result) {
+            if (!result) return;
+            toast(result.message || 'Done.');
+            return loadDevice(device.device.nodeid, true);
+        });
+    }).catch(fail);
+}
+
+// ---------- header / tabs ----------
+function setHeader(title, subtitle, actions) {
+    $('esTitle').textContent = title; $('esSubtitle').textContent = subtitle || '';
+    append(clear($('esHeaderActions')), actions || []);
+}
+function setTabs(list, active, onSelect) {
+    var nav = clear($('esTabs'));
+    list.forEach(function (t) {
+        nav.appendChild(h('button', { class: 'es-tab' + (t.id === active ? ' active' : ''), role: 'tab', 'aria-selected': t.id === active ? 'true' : 'false', text: t.label, onclick: function () { onSelect(t.id); } }));
+    });
+}
+
+// ---------- dashboard ----------
+function dashboardTabs() {
+    var tabs = [{ id: 'devices', label: 'Devices' }, { id: 'keys', label: 'Recovery keys' }, { id: 'policies', label: 'Policies' }];
+    if (can('can_view_audit')) tabs.push({ id: 'audit', label: 'Audit' });
+    if (S.info.user.siteAdmin) tabs.push({ id: 'settings', label: 'Settings' });
+    return tabs;
+}
+function showDashboard(tab) {
+    S.tab = tab || S.tab;
+    S.device = null;
+    setHeader('Security', 'BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall', [
+        h('button', { class: 'es-btn', text: 'Refresh view', onclick: function () { showDashboard(S.tab); } })
+    ]);
+    setTabs(dashboardTabs(), S.tab, showDashboard);
+    var body = clear($('esBody'));
+    if (S.tab === 'devices') return loadDashboard(body);
+    if (S.tab === 'keys') return renderKeysTab(body);
+    if (S.tab === 'policies') return renderPolicies(body);
+    if (S.tab === 'audit') return renderAudit(body);
+    if (S.tab === 'settings') return renderSettings(body);
+}
+
+function loadDashboard(body) {
+    request('dashboard', { meshid: S.filter.mesh || undefined }, { busy: 'Loading devices…' }).then(function (data) { S.dashboard = data; renderDevices(body); }).catch(fail);
+}
+
+function rowMatches(r) {
+    var f = S.filter;
+    if (f.search && (r.name + ' ' + r.meshName + ' ' + (r.osdesc || '')).toLowerCase().indexOf(f.search.toLowerCase()) < 0) return false;
+    if (f.status === 'stale') return r.stale || !r.collectedAt;
+    if (f.status === 'offline') return !r.online;
+    if (f.status === 'blunprotected') return r.summary && r.summary.bitlocker.os && r.summary.bitlocker.os.state !== 'Protected' && r.summary.bitlocker.os.state !== 'Encrypting';
+    if (f.status === 'defender') return r.summary && r.summary.defender.realtime === false;
+    if (f.status === 'firewall') return r.summary && r.summary.firewall.profilesTotal > 0 && r.summary.firewall.profilesEnabled < r.summary.firewall.profilesTotal;
+    if (f.status) return r.overall === f.status;
+    return true;
+}
+
+function cell(text, cls) { return h('td', { class: cls || null, text: text }); }
+
+function areaBadge(r, area) {
+    var s = r.summary;
+    if (!s) return badge('none', '—');
+    if (area === 'bitlocker') {
+        if (!s.bitlocker.available) return badge('none', 'Unavailable');
+        var os = s.bitlocker.os; if (!os) return badge('warn', 'Unknown');
+        var k = os.state === 'Protected' ? 'ok' : os.state === 'Encrypting' ? 'info' : os.state === 'Suspended' ? 'warn' : 'bad';
+        return badge(k, stateLabel(os.state) + (os.state === 'Encrypting' && os.percentage !== null ? ' ' + os.percentage + '%' : ''));
+    }
+    if (area === 'tpm') {
+        var t = s.tpm, b = s.secureBoot;
+        var label = (t.present ? 'TPM ' + (t.version || '?') : t.present === false ? 'No TPM' : 'TPM ?') + ' · SB ' + (b.enabled ? 'on' : b.enabled === false ? 'off' : '?');
+        return badge(t.present && t.ready && b.enabled ? 'ok' : (t.present === null ? 'warn' : 'bad'), label);
+    }
+    if (area === 'defender') {
+        var d = s.defender;
+        if (!d.available) return d.thirdParty.length ? badge('info', d.thirdParty[0]) : badge('bad', 'Unavailable');
+        if (d.mode && d.mode !== 'Normal') return badge('info', d.mode);
+        if (d.activeThreats) return badge('bad', d.activeThreats + ' threat(s)');
+        return badge(d.realtime ? 'ok' : 'bad', d.realtime ? 'Protected' + (d.signatureAgeDays !== null ? ' · ' + d.signatureAgeDays + 'd' : '') : 'Real-time off');
+    }
+    if (area === 'firewall') {
+        var f = s.firewall;
+        if (!f.available) return badge('none', 'Unavailable');
+        return badge(f.profilesEnabled === f.profilesTotal ? 'ok' : 'bad', f.profilesEnabled + '/' + f.profilesTotal + ' on');
+    }
+}
+
+function renderDevices(body) {
+    var data = S.dashboard;
+    clear(body);
+    if (data.vault.state !== 'open') body.appendChild(h('div', { class: 'es-note bad', text: 'The recovery key vault is ' + data.vault.state + '. Recovery key escrow and all operations that depend on it are blocked until the vault key file is restored. See Settings.' }));
+    var rows = data.rows;
+    var count = function (fn) { return rows.filter(fn).length; };
+    var cards = [
+        ['', 'Devices', rows.length, ''],
+        ['compliant', 'Compliant', count(function (r) { return r.overall === 'compliant'; }), 'ok'],
+        ['noncompliant', 'Non-compliant', count(function (r) { return r.overall === 'noncompliant'; }), 'bad'],
+        ['unknown', 'Unknown', count(function (r) { return r.overall === 'unknown'; }), 'warn'],
+        ['stale', 'Stale / never', count(function (r) { return r.stale || !r.collectedAt; }), 'warn'],
+        ['blunprotected', 'BitLocker off', count(function (r) { return r.summary && r.summary.bitlocker.os && ['Protected', 'Encrypting'].indexOf(r.summary.bitlocker.os.state) < 0; }), 'bad'],
+        ['defender', 'Real-time off', count(function (r) { return r.summary && r.summary.defender.realtime === false; }), 'bad'],
+        ['firewall', 'Firewall gaps', count(function (r) { return r.summary && r.summary.firewall.profilesTotal > 0 && r.summary.firewall.profilesEnabled < r.summary.firewall.profilesTotal; }), 'bad']
+    ];
+    body.appendChild(h('div', { class: 'es-cards' }, cards.map(function (c) {
+        return h('button', { class: 'es-card ' + (c[2] ? c[3] : '') + (S.filter.status === c[0] ? ' active' : ''), onclick: function () { S.filter.status = c[0]; renderDevices(body); } },
+            h('span', { class: 'es-card-label', text: c[1] }), h('span', { class: 'es-card-value', text: c[2] }));
+    })));
+
+    var mesh = h('select', { class: 'es-select', 'aria-label': 'Device group', onchange: function () { S.filter.mesh = mesh.value; loadDashboard(body); } },
+        h('option', { value: '', text: 'All device groups' }), data.meshes.map(function (m) { return h('option', { value: m.id, text: m.name }); }));
+    mesh.value = S.filter.mesh;
+    var search = h('input', { class: 'es-input', type: 'search', placeholder: 'Search devices', value: S.filter.search, oninput: function () { S.filter.search = search.value; renderTable(); } });
+    var visible = function () { return rows.filter(rowMatches); };
+    var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
+    var bulkSelect = h('select', { class: 'es-select', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
+    var toolbar = h('div', { class: 'es-toolbar' }, mesh, search, h('span', { class: 'es-spacer' }),
+        can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
+        h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }));
+    body.appendChild(toolbar);
+    var wrap = h('div', { class: 'es-table-wrap' });
+    body.appendChild(wrap);
+
+    function renderTable() {
+        var list = visible();
+        var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all', onchange: function () { list.forEach(function (r) { if (!r.removed) S.selected[r.nodeid] = allBox.checked; }); renderTable(); } });
+        allBox.checked = list.length > 0 && list.every(function (r) { return r.removed || S.selected[r.nodeid]; });
+        var table = h('table', { class: 'es-table' },
+            h('thead', null, h('tr', null, can('can_bulk') ? h('th', null, allBox) : null, ['Device', 'Online', 'Compliance', 'BitLocker', 'TPM / Secure Boot', 'Defender', 'Firewall', 'Keys', 'Collected'].map(function (t) { return h('th', { text: t }); }))),
+            h('tbody', null, list.map(function (r) {
+                var box = h('input', { type: 'checkbox', 'aria-label': 'Select ' + r.name, checked: S.selected[r.nodeid], disabled: r.removed, onclick: function (e) { e.stopPropagation(); }, onchange: function () { S.selected[r.nodeid] = box.checked; } });
+                return h('tr', { class: 'clickable', tabindex: 0, onclick: function () { openDevice(r.nodeid); }, onkeydown: function (e) { if (e.key === 'Enter') openDevice(r.nodeid); } },
+                    can('can_bulk') ? h('td', null, box) : null,
+                    h('td', null, h('div', { style: 'font-weight:650', text: r.name || r.nodeid }), h('div', { class: 'es-muted', style: 'font-size:12px', text: r.meshName })),
+                    h('td', null, r.removed ? badge('none', 'Removed') : badge(r.online ? 'ok' : 'none', r.online ? 'Online' : 'Offline')),
+                    h('td', null, statusBadge(r.overall), r.lastError ? h('div', { class: 'es-muted', style: 'font-size:12px', title: r.lastError.message, text: 'Last attempt failed' }) : null, r.queued ? h('div', { class: 'es-muted', style: 'font-size:12px', text: r.queued + ' queued' }) : null),
+                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'bitlocker') : '—'),
+                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'tpm') : '—'),
+                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'defender') : '—'),
+                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'firewall') : '—'),
+                    cell(r.keys ? String(r.keys) : '—'),
+                    h('td', { title: fmtDate(r.collectedAt), class: r.stale ? 'es-muted' : null, text: ago(r.collectedAt) }));
+            })));
+        clear(wrap).appendChild(list.length ? table : h('div', { class: 'es-empty', text: rows.length ? 'No devices match the filter.' : 'No accessible devices.' }));
+    }
+    renderTable();
+}
+
+function startBulk(op, body) {
+    if (!op) { toast('Choose a bulk action.', true); return; }
+    var nodeids = Object.keys(S.selected).filter(function (id) { return S.selected[id]; });
+    if (!nodeids.length) { toast('Select devices first.', true); return; }
+    bulkParams(op).then(function (params) {
+        if (!params) return null;
+        var queueBox = S.info.catalog[op].queue ? h('input', { type: 'checkbox', checked: true }) : null;
+        return confirmOperation(op, 'Run "' + S.info.catalog[op].label + '" on ' + nodeids.length + ' device(s)?', queueBox ? h('label', { class: 'es-check' }, queueBox, 'Queue for devices that are offline') : null).then(function (c) {
+            if (!c) return null;
+            S.bulk = { total: nodeids.length, done: 0, failed: [] };
+            return request('bulk', Object.assign({ op: op, nodeids: nodeids, params: params, queueIfOffline: Boolean(queueBox && queueBox.checked) }, c), { busy: 'Starting bulk operation…' }).then(function (r) {
+                S.bulk.total = r.accepted;
+                toast(r.accepted + ' device(s) accepted' + (r.refused.length ? ', ' + r.refused.length + ' refused (' + r.refused.slice(0, 3).map(function (x) { return x.error; }).join('; ') + ')' : '') + '. Progress appears as devices finish.');
+            });
+        });
+    }).catch(fail);
+}
+
+function onBulkProgress(data) {
+    if (!data) return;
+    if (S.bulk) { S.bulk.done = data.done; if (!data.outcome.ok) S.bulk.failed.push((data.name || data.nodeid) + ': ' + data.outcome.error); }
+    var line = data.done + '/' + data.total + ' — ' + (data.name || '') + ': ' + (data.outcome.ok ? (data.outcome.queued ? 'queued' : 'done') : data.outcome.error);
+    toast(line, !data.outcome.ok);
+    if (data.done === data.total && S.tab === 'devices' && !S.device) {
+        if (S.bulk && S.bulk.failed.length) toast('Bulk operation finished with ' + S.bulk.failed.length + ' failure(s):\n' + S.bulk.failed.slice(0, 6).join('\n'), true);
+        showDashboard('devices');
+    }
+}
+
+function bulkParams(op) {
+    if (op === 'bitlocker.enableOs') return methodDialog().then(function (m) { return m ? { encryptionMethod: m.method, usedSpaceOnly: m.usedSpaceOnly } : null; });
+    if (op === 'bitlocker.suspend' || op === 'bitlocker.resume' || op === 'bitlocker.rotate') {
+        return dialog({ title: 'Volume', body: h('div', null, h('p', { text: 'Which volume? Devices without it report an error.' }), h('input', { class: 'es-input', id: 'esBulkMount', value: 'C:' }),
+            op === 'bitlocker.suspend' ? h('div', { class: 'es-field', style: 'margin-top:10px' }, h('label', { text: 'Restarts before protection resumes automatically (1-15)' }), h('input', { class: 'es-input', id: 'esBulkCount', type: 'number', min: 1, max: 15, value: 1 })) : null),
+            actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () { var p = { mountPoint: $('esBulkMount').value }; if ($('esBulkCount')) p.rebootCount = Number($('esBulkCount').value); return p; } }] });
+    }
+    if (op === 'defender.scan') return dialog({ title: 'Scan type', body: h('select', { class: 'es-select', id: 'esBulkScan' }, h('option', { value: 'QuickScan', text: 'Quick scan' }), h('option', { value: 'FullScan', text: 'Full scan' })), actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () { return { scanType: $('esBulkScan').value }; } }] });
+    if (op === 'defender.asr') return asrDialog();
+    if (op === 'defender.setPreference') return preferenceDialog();
+    if (op === 'defender.exclusion') return exclusionDialog();
+    if (op === 'firewall.setProfile') return profileDialog(null);
+    if (op === 'firewall.createRule') return ruleDialog(null).then(function (r) { return r ? { rule: r.rule, acknowledgeRemoteAccess: r.ack } : null; });
+    return Promise.resolve({});
+}
+
+function exportReport(kind) {
+    request('report', { kind: kind, meshid: S.filter.mesh || undefined }, { busy: 'Preparing report…' }).then(function (r) { download(r.filename, r.csv, 'text/csv'); }).catch(fail);
+}
+
+// ---------- device ----------
+function openDevice(nodeid) { S.deviceTab = 'overview'; S.rules = null; loadDevice(nodeid); }
+
+function loadDevice(nodeid, keepTab) {
+    return request('device', { nodeid: nodeid }, { busy: 'Loading device…' }).then(function (data) {
+        if (!keepTab) S.rules = null;
+        S.device = data;
+        renderDevice();
+    }).catch(fail);
+}
+
+function deviceTabs() {
+    return [{ id: 'overview', label: 'Overview' }, { id: 'bitlocker', label: 'BitLocker' }, { id: 'tpm', label: 'TPM & Secure Boot' }, { id: 'defender', label: 'Defender' }, { id: 'firewall', label: 'Firewall' }, { id: 'keys', label: 'Recovery keys' }, { id: 'history', label: 'History' }];
+}
+
+function renderDevice() {
+    var d = S.device, dev = d.device, st = d.state;
+    var actions = [];
+    if (boot.mode !== 'device') actions.push(h('button', { class: 'es-btn', text: '← All devices', onclick: function () { showDashboard('devices'); } }));
+    if (d.can.refresh) actions.push(h('button', { class: 'es-btn primary', text: 'Refresh now', onclick: function () { runDeviceOp('refresh', {}, ''); } }));
+    var subtitle = dev.meshName + ' · ' + (dev.removed ? 'Removed from MeshCentral' : (dev.online ? 'Online' : 'Offline')) + ' · Collected ' + ago(st && st.collectedAt);
+    setHeader(dev.name || dev.nodeid, subtitle, actions);
+    setTabs(deviceTabs(), S.deviceTab, function (t) { S.deviceTab = t; renderDevice(); });
+    var body = clear($('esBody'));
+    if (dev.platform !== 'windows') { body.appendChild(h('div', { class: 'es-empty', text: 'Endpoint Security currently manages Windows devices. This device reports: ' + (dev.osdesc || 'unknown OS') + '.' })); return; }
+    if (st && st.lastError) body.appendChild(h('div', { class: 'es-note warn', text: 'Last collection attempt ' + ago(st.lastError.at) + ' failed: ' + st.lastError.message }));
+    if (!st || !st.snapshot) {
+        body.appendChild(h('div', { class: 'es-empty' }, h('p', { text: 'No security data has been collected from this device yet.' }), d.can.refresh && dev.online ? h('button', { class: 'es-btn primary', text: 'Collect now', onclick: function () { runDeviceOp('refresh', {}, ''); } }) : null));
+        if (S.deviceTab === 'keys') renderDeviceKeys(body);
+        if (S.deviceTab === 'history') renderDeviceHistory(body);
+        return;
+    }
+    var renderers = { overview: renderOverview, bitlocker: renderBitLocker, tpm: renderTpm, defender: renderDefender, firewall: renderFirewall, keys: renderDeviceKeys, history: renderDeviceHistory };
+    renderers[S.deviceTab](body);
+}
+
+function fields(pairs) {
+    return h('dl', { class: 'es-fields' }, pairs.filter(Boolean).map(function (p) { return [h('dt', { text: p[0] }), h('dd', null, p[1] === null || p[1] === undefined || p[1] === '' ? '—' : p[1])]; }));
+}
+function checkTitle(id) { var c = S.info.checks.filter(function (x) { return x.id === id; })[0]; return c ? c.title : id; }
+
+function renderOverview(body) {
+    var d = S.device, st = d.state, comp = st.compliance || { checks: [] }, snap = st.snapshot, p = snap.platform || {};
+    body.appendChild(h('div', { class: 'es-grid' },
+        h('section', { class: 'es-section' }, h('h2', null, 'Compliance', statusBadge(comp.overall)),
+            fields([['Policy', d.policy.source === 'group' ? 'Device-group policy' : d.policy.source === 'global' ? 'Global policy' : 'Built-in defaults'], ['Evaluated', fmtDate(comp.evaluatedAt)], ['Agent module', st.moduleVersion || '—']])),
+        h('section', { class: 'es-section' }, h('h2', { text: 'Device' }),
+            fields([['Windows', (p.caption || '') + ' ' + (p.displayVersion || '') + ' (' + (p.build || '') + (p.ubr ? '.' + p.ubr : '') + ')'], ['Edition', p.editionId], ['Firmware', p.firmwareType], ['Domain', p.domainJoined ? p.domain : 'Not domain joined'], ['Model', (p.manufacturer || '') + ' ' + (p.model || '')], ['PowerShell', (p.psVersion || '') + ' · ' + (p.languageMode || '')], ['Last boot', fmtDate(p.lastBoot)]]))));
+    var exceptions = {};
+    d.exceptions.forEach(function (e) { exceptions[e.check] = e; });
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Checks' }),
+        h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+            h('thead', null, h('tr', null, ['Check', 'Status', 'Details', ''].map(function (t) { return h('th', { text: t }); }))),
+            h('tbody', null, comp.checks.map(function (c) {
+                return h('tr', null, h('td', { text: checkTitle(c.id) }), h('td', null, statusBadge(c.status)), h('td', { text: c.message }),
+                    h('td', null, d.can.managePolicies && !d.device.removed ? (exceptions[c.id]
+                        ? h('button', { class: 'es-btn small', text: 'Remove exception', onclick: function () { saveException(c.id, true); } })
+                        : (c.status === 'fail' || c.status === 'unknown' ? h('button', { class: 'es-btn small', text: 'Add exception', onclick: function () { saveException(c.id, false); } }) : null)) : null));
+            }))))));
+    if (d.queue.length) body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Queued for reconnect' }), h('ul', null, d.queue.map(function (q) {
+        return h('li', null, (S.info.catalog[q.op] ? S.info.catalog[q.op].label : q.op) + ' — by ' + q.createdBy + ', expires ' + fmtDate(q.expiresAt) + ' ', h('button', { class: 'es-btn small', text: 'Cancel', onclick: function () { request('queue.cancel', { id: q.id }).then(function () { loadDevice(d.device.nodeid, true); }).catch(fail); } }));
+    }))));
+}
+
+function saveException(check, remove) {
+    var nodeid = S.device.device.nodeid;
+    if (remove) { request('exception.save', { nodeid: nodeid, check: check, remove: true }).then(function () { loadDevice(nodeid, true); }).catch(fail); return; }
+    var reason = h('input', { class: 'es-input', maxlength: 500 }), expires = h('input', { class: 'es-input', type: 'date' });
+    dialog({ title: 'Exception: ' + checkTitle(check), body: h('div', { class: 'es-form' }, h('div', { class: 'es-field full' }, h('label', { text: 'Reason (required)' }), reason), h('div', { class: 'es-field' }, h('label', { text: 'Expires (optional)' }), expires)),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Save exception', kind: 'primary', collect: function () { return { reason: reason.value, expiresAt: expires.value ? expires.value + 'T23:59:59Z' : null }; } }] })
+        .then(function (v) { if (v) return request('exception.save', { nodeid: nodeid, check: check, reason: v.reason, expiresAt: v.expiresAt }).then(function () { loadDevice(nodeid, true); }); }).catch(fail);
+}
+
+function methodDialog(volumeType) {
+    var policy = S.device && S.device.policy ? S.device.policy.policy : null;
+    var method = h('select', { class: 'es-select' }, S.info.enableMethods.map(function (m) { return h('option', { value: m, text: words(m) }); }));
+    method.value = policy ? policy.bitlocker.enableMethod : 'XtsAes256';
+    var used = h('input', { type: 'checkbox', checked: true });
+    return dialog({ title: 'Encryption options', body: h('div', null,
+        h('div', { class: 'es-field' }, h('label', { text: 'Encryption method' }), method),
+        h('label', { class: 'es-check' }, used, 'Encrypt used space only (faster; recommended for new devices)'),
+        h('div', { class: 'es-note', text: 'Before encrypting, Endpoint Security escrows a recovery password, reads it back from the vault, and has the device confirm it. ' + (volumeType === 'OperatingSystem' || !volumeType ? 'The operating system volume uses TPM-only protection and the BitLocker hardware test: encryption starts only after a restart proves the device can boot unattended.' : 'Data volumes unlock automatically.') })),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () { return { method: method.value, usedSpaceOnly: used.checked }; } }] });
+}
+
+function stateLabel(state) { return state === 'WaitingForActivation' ? 'Waiting for activation' : state; }
+// Windows enum names as people read them: FullyEncrypted -> "Fully encrypted".
+var BL_WORDS = { XtsAes128: 'XTS-AES 128', XtsAes256: 'XTS-AES 256', Aes128: 'AES-CBC 128', Aes256: 'AES-CBC 256', Aes128Diffuser: 'AES-CBC 128 + Diffuser', Aes256Diffuser: 'AES-CBC 256 + Diffuser', HardwareEncryption: 'Hardware encryption',
+    Tpm: 'TPM', TpmPin: 'TPM + PIN', TpmStartupKey: 'TPM + startup key', TpmPinStartupKey: 'TPM + PIN + startup key', ExternalKey: 'Startup/auto-unlock key', RecoveryPassword: 'Recovery password', RecoveryKey: 'Recovery key file', AdAccountOrGroup: 'AD account or group' };
+function words(value) {
+    if (value === undefined || value === null || value === '') return '—';
+    var v = String(value);
+    if (BL_WORDS[v]) return BL_WORDS[v];
+    var spaced = v.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    return spaced.charAt(0) + spaced.slice(1).toLowerCase();
+}
+
+function readiness(snap, v) {
+    var problems = [], bl = snap.bitlocker || {};
+    if (!bl.available) problems.push(bl.reason || 'BitLocker is not available.');
+    if (v.conversion !== 'FullyDecrypted' && v.state !== 'WaitingForActivation') return problems;
+    if (v.volumeType === 'OperatingSystem') {
+        var t = snap.tpm || {};
+        if (t.present !== true) problems.push('No usable TPM.'); else if (t.ready !== true) problems.push('TPM not ready.');
+        if (bl.policy && bl.policy.prebootAuthRequired) problems.push('Group Policy requires a startup PIN or key.');
+        if (v.hasPrebootProtector) problems.push('A PIN, password or startup key protector exists.');
+    } else {
+        var os = (bl.volumes || []).filter(function (x) { return x.volumeType === 'OperatingSystem'; })[0];
+        if (!os || os.state !== 'Protected') problems.push('Protect the operating system volume first.');
+    }
+    return problems;
+}
+
+function renderBitLocker(body) {
+    var d = S.device, snap = d.state.snapshot, bl = snap.bitlocker, pol = bl.policy || {};
+    var info = h('section', { class: 'es-section' }, h('h2', { text: 'BitLocker' }),
+        fields([['Available', bl.available ? 'Yes' : (bl.reason || 'No')], ['Preboot authentication', pol.prebootAuthRequired ? 'Required by Group Policy (unattended encryption blocked)' : 'Not required'],
+            ['Method policy', pol.osMethodPolicy ? ({ 3: 'AES-CBC 128', 4: 'AES-CBC 256', 6: 'XTS-AES 128', 7: 'XTS-AES 256' }[pol.osMethodPolicy] || pol.osMethodPolicy) : 'Not configured'],
+            ['AD backup required', pol.requiresAdBackup ? 'Yes' : 'No'], ['Windows RE', bl.winre ? (bl.winre.enabled ? 'Enabled' : 'Disabled') : '—']]),
+        d.can['bitlocker.escrow'] ? h('div', { class: 'es-actions', style: 'margin-top:10px' }, h('button', { class: 'es-btn', text: 'Escrow all recovery keys now', onclick: function () { runDeviceOp('bitlocker.escrow', {}, 'Read every recovery password from the device and store it encrypted on the server.'); } }),
+            d.can['bitlocker.backupToAD'] && snap.platform.domainJoined ? h('button', { class: 'es-btn', text: 'Back up to Active Directory', onclick: function () { runDeviceOp('bitlocker.backupToAD', {}, 'Back up all recovery passwords to Active Directory as well.'); } }) : null) : null);
+    body.appendChild(info);
+    if (!bl.volumes || !bl.volumes.length) { body.appendChild(h('div', { class: 'es-empty', text: 'No encryptable volumes were reported.' })); return; }
+    bl.volumes.forEach(function (v) {
+        var acts = [];
+        var problems = readiness(snap, v);
+        if (v.volumeType !== 'Removable') {
+            if (v.conversion === 'FullyDecrypted' && d.can['bitlocker.enable']) acts.push(h('button', { class: 'es-btn primary', text: 'Enable BitLocker', disabled: problems.length > 0, title: problems.join(' '), onclick: function () {
+                methodDialog(v.volumeType).then(function (m) { if (m) runDeviceOp('bitlocker.enable', { mountPoint: v.mountPoint, encryptionMethod: m.method, usedSpaceOnly: m.usedSpaceOnly }, 'Enable BitLocker on ' + v.mountPoint + ' with ' + words(m.method) + '.'); });
+            } }));
+            if (v.state === 'WaitingForActivation' && d.can['bitlocker.enable']) acts.push(h('button', { class: 'es-btn primary', text: 'Activate protection', disabled: problems.length > 0, title: problems.join(' '), onclick: function () {
+                runDeviceOp('bitlocker.enable', { mountPoint: v.mountPoint, encryptionMethod: ['XtsAes128', 'XtsAes256', 'Aes128', 'Aes256'].indexOf(v.method) >= 0 ? v.method : 'XtsAes128' }, 'Activate BitLocker on ' + v.mountPoint + ': escrow and verify a recovery password, add ' + (v.volumeType === 'OperatingSystem' ? 'a TPM protector' : 'automatic unlock') + ' and turn protection on. The volume is already encrypted, so nothing is re-encrypted.');
+            } }));
+            if (v.state === 'Protected' && d.can['bitlocker.suspend']) acts.push(h('button', { class: 'es-btn', text: 'Suspend', onclick: function () { suspendDialog(v); } }));
+            if (v.state === 'Suspended' && d.can['bitlocker.resume']) acts.push(h('button', { class: 'es-btn primary', text: 'Resume', onclick: function () { runDeviceOp('bitlocker.resume', { mountPoint: v.mountPoint }, 'Resume protection on ' + v.mountPoint + '.'); } }));
+            if (v.conversion !== 'FullyDecrypted' && d.can['bitlocker.rotate']) acts.push(h('button', { class: 'es-btn', text: 'Rotate recovery password', onclick: function () { runDeviceOp('bitlocker.rotate', { mountPoint: v.mountPoint }, 'Add a new recovery password to ' + v.mountPoint + ', escrow and verify it, then remove the old ones from the device (they stay in escrow history).'); } }));
+            if (v.volumeType === 'FixedData' && v.conversion !== 'FullyDecrypted' && v.autoUnlock === false && d.can['bitlocker.enableAutoUnlock']) acts.push(h('button', { class: 'es-btn', text: 'Enable auto-unlock', onclick: function () { runDeviceOp('bitlocker.enableAutoUnlock', { mountPoint: v.mountPoint }, 'Unlock ' + v.mountPoint + ' automatically when Windows starts.'); } }));
+            if ((v.conversion === 'FullyEncrypted' || v.conversion === 'EncryptionInProgress') && d.can['bitlocker.disable']) acts.push(h('button', { class: 'es-btn danger', text: 'Disable (decrypt)', onclick: function () { runDeviceOp('bitlocker.disable', { mountPoint: v.mountPoint }, 'Decrypt ' + v.mountPoint + '. The data will no longer be protected at rest.'); } }));
+        }
+        var stateKind = { Protected: 'ok', Encrypting: 'info', Suspended: 'warn', Unprotected: 'bad', WaitingForActivation: 'bad', Decrypting: 'warn', Locked: 'warn' }[v.state] || 'none';
+        body.appendChild(h('section', { class: 'es-section' }, h('h2', null, h('span', null, v.mountPoint + ' · ' + words(v.volumeType) + ' volume'), badge(stateKind, stateLabel(v.state) + (v.percentage !== null && ['Protected', 'Unprotected', 'WaitingForActivation'].indexOf(v.state) < 0 ? ' ' + v.percentage + '%' : ''))),
+            fields([['Protection', words(v.protection)], ['Conversion', words(v.conversion) + (v.percentage !== null ? ' (' + v.percentage + '%)' : '')], ['Method', words(v.method)], ['Lock', words(v.lock)], v.volumeType === 'FixedData' ? ['Auto-unlock', yesNo(v.autoUnlock)] : null,
+                ['Key protectors', h('div', { class: 'es-pill-row' }, v.protectors.length ? v.protectors.map(function (pr) { return h('span', { class: 'es-badge ' + (pr.type === 'RecoveryPassword' ? 'info' : 'none'), title: pr.id, text: words(pr.type) + (pr.type === 'RecoveryPassword' ? ' ' + pr.id.slice(1, 9) : '') }); }) : 'None')],
+                v.protectorError ? ['Protector error', v.protectorError] : null]),
+            v.conversion === 'FullyDecrypted' && problems.length ? h('div', { class: 'es-note warn', text: 'Not ready for unattended encryption: ' + problems.join(' ') }) : null,
+            acts.length ? h('div', { class: 'es-actions', style: 'margin-top:10px' }, acts) : null));
+    });
+}
+
+function suspendDialog(v) {
+    var count = h('input', { class: 'es-input', type: 'number', min: 0, max: 15, value: 1 });
+    var extra = h('div', null, h('div', { class: 'es-field' }, h('label', { text: 'Restarts before protection resumes automatically (1-15; 0 = until resumed manually)' }), count),
+        h('div', { class: 'es-note', text: 'Suspend before firmware, BIOS or Secure Boot changes that would otherwise trigger BitLocker recovery at boot.' }));
+    runDeviceOpWithParams('bitlocker.suspend', function () { var n = Number(count.value); return { mountPoint: v.mountPoint, rebootCount: n, indefinite: n === 0 }; }, 'Suspend protection on ' + v.mountPoint + '.', extra);
+}
+
+// Like runDeviceOp, but reads parameters from controls inside the dialog.
+function runDeviceOpWithParams(op, paramsFn, summary, extra) {
+    var device = S.device;
+    confirmOperation(op, summary, extra).then(function (c) {
+        if (!c) return;
+        return request('operation', Object.assign({ nodeid: device.device.nodeid, op: op, params: paramsFn() }, c), { busy: S.info.catalog[op].label + '…' })
+            .then(function (r) { toast(r.message || 'Done.'); return loadDevice(device.device.nodeid, true); });
+    }).catch(fail);
+}
+
+function renderTpm(body) {
+    var d = S.device, snap = d.state.snapshot, t = snap.tpm || {}, sb = snap.secureBoot || {};
+    body.appendChild(h('div', { class: 'es-grid' },
+        h('section', { class: 'es-section' }, h('h2', { text: 'TPM' }),
+            t.error ? h('div', { class: 'es-note warn', text: t.error }) : null,
+            fields([['Present', yesNo(t.present)], ['Version', t.specVersion], ['Ready', yesNo(t.ready)], ['Enabled', yesNo(t.enabled)], ['Activated', yesNo(t.activated)], ['Owned', yesNo(t.owned)],
+                ['Restart pending', yesNo(t.restartPending)], ['Locked out', yesNo(t.lockedOut) + (t.lockoutCount ? ' (' + t.lockoutCount + ')' : '')], ['Auto-provisioning', t.autoProvisioning], ['Manufacturer', (t.manufacturerIdTxt || '') + ' ' + (t.manufacturerVersion || '')]]),
+            h('div', { class: 'es-actions', style: 'margin-top:10px' },
+                d.can['tpm.initialize'] && t.present && !t.ready ? h('button', { class: 'es-btn primary', text: 'Prepare TPM', onclick: function () { runDeviceOp('tpm.initialize', {}, 'Prepare the TPM for use (Initialize-Tpm without clearing). Recovery keys of encrypted volumes are escrowed and verified first.'); } }) : null,
+                d.can['tpm.enableAutoProvisioning'] && t.present && t.autoProvisioning !== 'Enabled' ? h('button', { class: 'es-btn', text: 'Enable auto-provisioning', onclick: function () { runDeviceOp('tpm.enableAutoProvisioning', {}, 'Let Windows provision the TPM automatically.'); } }) : null),
+            h('p', { class: 'es-muted', style: 'font-size:12px', text: 'Clearing the TPM is intentionally not offered: it destroys keys used by BitLocker and Windows Hello and needs a person at the console.' })),
+        h('section', { class: 'es-section' }, h('h2', { text: 'Secure Boot' }),
+            sb.error ? h('div', { class: 'es-note warn', text: sb.error }) : null,
+            fields([['Firmware', sb.firmwareType || (sb.uefi ? 'UEFI' : sb.uefi === false ? 'Legacy BIOS' : '—')], ['Secure Boot', sb.enabled === true ? 'On' : sb.enabled === false ? 'Off' : '—'],
+                ['2023 certificate update', sb.ca2023Status || '—'], ['Update error', sb.ca2023Error ? String(sb.ca2023Error) : 'None'], ['Windows UEFI CA 2023 in DB', yesNo(sb.dbHasWindowsUefiCa2023)], ['AvailableUpdates', sb.availableUpdates !== undefined && sb.availableUpdates !== null ? '0x' + Number(sb.availableUpdates).toString(16) : '—']]),
+            h('div', { class: 'es-note', text: "Microsoft's 2011 Secure Boot certificates expired in 2026. Devices need the Windows UEFI CA 2023 certificates and boot manager, deployed by Windows servicing (UEFICA2023Status = Updated). Secure Boot itself can only be turned on in firmware." }))));
+}
+
+// Human-readable value of a Defender preference, e.g. MAPSReporting 2 -> "Advanced".
+function prefValueLabel(def, v) {
+    if (v === undefined || v === null) return '—';
+    if (def.labels && def.labels[String(v)] !== undefined) return def.labels[String(v)];
+    if (def.kind === 'int' && Number(v) === 0 && def.zeroLabel) return def.zeroLabel;
+    if (def.kind === 'int') return 'Every ' + v + ' hour(s)';
+    return String(v);
+}
+
+function preferenceDialog(current) {
+    var names = Object.keys(S.info.defenderPreferences);
+    var name = h('select', { class: 'es-select' }, names.map(function (n) { return h('option', { value: n, text: S.info.defenderPreferences[n].label }); }));
+    var valueHolder = h('div');
+    function renderValue() {
+        var def = S.info.defenderPreferences[name.value];
+        var cur = current && current.values ? current.values[name.value] : undefined;
+        var control;
+        if (def.kind === 'bool') { control = h('select', { class: 'es-select', id: 'esPrefValue' }, h('option', { value: 'false', text: prefValueLabel(def, false) }), h('option', { value: 'true', text: prefValueLabel(def, true) })); control.value = String(cur === true); }
+        else if (def.kind === 'enum') { control = h('select', { class: 'es-select', id: 'esPrefValue' }, def.values.map(function (v) { return h('option', { value: String(v), text: prefValueLabel(def, v) }); })); if (cur !== undefined && cur !== null) control.value = String(cur); }
+        else control = h('input', { class: 'es-input', id: 'esPrefValue', type: 'number', min: def.min, max: def.max, value: cur === undefined || cur === null ? 0 : cur });
+        clear(valueHolder).appendChild(h('div', { class: 'es-field' }, h('label', { text: 'Value' + (cur !== undefined && cur !== null ? ' (now: ' + prefValueLabel(def, cur) + ')' : '') }), control,
+            def.kind === 'int' && def.zeroLabel ? h('div', { class: 'es-sub', text: '0 = ' + def.zeroLabel + '.' }) : null));
+    }
+    name.addEventListener('change', renderValue);
+    renderValue();
+    return dialog({ title: 'Defender setting', body: h('div', null, h('div', { class: 'es-field' }, h('label', { text: 'Setting' }), name), valueHolder,
+        h('div', { class: 'es-note', text: 'Settings managed by Group Policy or MDM, and protection-weakening changes blocked by Tamper Protection, are refused on the device.' })),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () {
+            var def = S.info.defenderPreferences[name.value], raw = $('esPrefValue').value;
+            return { name: name.value, value: def.kind === 'bool' ? raw === 'true' : Number(raw) };
+        } }] });
+}
+
+function asrDialog(ruleId, currentAction) {
+    var rule = h('select', { class: 'es-select' }, S.info.asrRules.map(function (r) { return h('option', { value: r.id, text: r.name }); }));
+    if (ruleId) rule.value = ruleId;
+    var action = h('select', { class: 'es-select' }, ['Disabled', 'AuditMode', 'Warn', 'Enabled'].map(function (a) { return h('option', { value: a, text: a === 'Enabled' ? 'Block (Enabled)' : a }); }));
+    action.value = currentAction && currentAction !== 'NotConfigured' ? currentAction : 'AuditMode';
+    return dialog({ title: 'Attack surface reduction rule', body: h('div', null, h('div', { class: 'es-field' }, h('label', { text: 'Rule' }), rule), h('div', { class: 'es-field', style: 'margin-top:8px' }, h('label', { text: 'Mode' }), action),
+        h('div', { class: 'es-note', text: 'Start with Audit mode and review detections before blocking. ASR rules are not enforced while another antivirus is primary.' })),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () { return { ruleId: rule.value, action: action.value }; } }] });
+}
+
+function exclusionDialog(preset) {
+    var action = h('select', { class: 'es-select' }, h('option', { value: 'add', text: 'Add' }), h('option', { value: 'remove', text: 'Remove' }));
+    var kind = h('select', { class: 'es-select' }, [['path', 'File or folder path'], ['extension', 'File extension'], ['process', 'Process'], ['ip', 'IP address']].map(function (k) { return h('option', { value: k[0], text: k[1] }); }));
+    var value = h('input', { class: 'es-input', maxlength: 260 });
+    if (preset) { action.value = preset.action; kind.value = preset.kind; value.value = preset.value; }
+    return dialog({ title: 'Defender exclusion', body: h('div', { class: 'es-form' }, h('div', { class: 'es-field' }, h('label', { text: 'Action' }), action), h('div', { class: 'es-field' }, h('label', { text: 'Type' }), kind), h('div', { class: 'es-field full' }, h('label', { text: 'Value' }), value),
+        h('div', { class: 'es-note warn full', text: 'Exclusions create blind spots for malware. Prefer the narrowest path or process. Excluding entire drives is refused.' })),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () { return { action: action.value, kind: kind.value, value: value.value }; } }] });
+}
+
+function renderDefender(body) {
+    var d = S.device, df = d.state.snapshot.defender || {}, s = df.status || {}, prefs = df.preferences || {}, pol = df.policy || {};
+    if (!df.available) {
+        body.appendChild(h('div', { class: 'es-note warn', text: df.reason || 'Microsoft Defender is not available.' }));
+        var sc = df.securityCenter && df.securityCenter.antivirus;
+        if (sc && sc.length) body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Registered antivirus' }), h('ul', null, sc.map(function (p) { return h('li', { text: p.name + ' — ' + (p.enabled ? 'enabled' : 'disabled') + ', ' + (p.upToDate ? 'up to date' : 'out of date') }); }))));
+        return;
+    }
+    var active = s.amRunningMode === 'Normal';
+    var acts = [];
+    if (d.can['defender.updateSignatures']) acts.push(h('button', { class: 'es-btn', text: 'Update signatures', onclick: function () { runDeviceOp('defender.updateSignatures', {}, ''); } }));
+    if (d.can['defender.scan']) {
+        acts.push(h('button', { class: 'es-btn', text: 'Quick scan', onclick: function () { runDeviceOp('defender.scan', { scanType: 'QuickScan' }, ''); } }));
+        acts.push(h('button', { class: 'es-btn', text: 'Full scan', onclick: function () { runDeviceOp('defender.scan', { scanType: 'FullScan' }, ''); } }));
+    }
+    if (d.can['defender.removeThreats'] && df.threats && df.threats.activeCount) acts.push(h('button', { class: 'es-btn danger', text: 'Remove active threats', onclick: function () { runDeviceOp('defender.removeThreats', {}, 'Remove all active threats detected by Microsoft Defender.'); } }));
+    body.appendChild(h('div', { class: 'es-grid' },
+        h('section', { class: 'es-section' }, h('h2', null, 'Protection', badge(active ? (s.realTimeProtectionEnabled ? 'ok' : 'bad') : 'info', active ? (s.realTimeProtectionEnabled ? 'Active' : 'Real-time off') : s.amRunningMode)),
+            !active ? h('div', { class: 'es-note', text: 'Defender is in ' + s.amRunningMode + ' mode: another product provides antivirus protection. Configuration changes and ASR rules are not enforced in this mode and are refused.' }) : null,
+            fields([['Real-time protection', yesNo(s.realTimeProtectionEnabled)], ['Behavior monitoring', yesNo(s.behaviorMonitorEnabled)], ['Tamper Protection', yesNo(s.isTamperProtected) + (s.isTamperProtected && s.tamperProtectionSource ? ' · set by ' + s.tamperProtectionSource : '')],
+                ['Network inspection', yesNo(s.nisEnabled)], ['Signatures', (s.signatureVersion || '') + ' · ' + (s.signatureAgeDays !== null && s.signatureAgeDays !== undefined ? s.signatureAgeDays + ' day(s) old' : '?')],
+                ['Product / engine', (s.productVersion || '') + ' / ' + (s.engineVersion || '')], ['Last quick scan', fmtDate(s.quickScanEnd)], ['Last full scan', fmtDate(s.fullScanEnd)]]),
+            acts.length ? h('div', { class: 'es-actions', style: 'margin-top:10px' }, acts) : null),
+        h('section', { class: 'es-section' }, h('h2', null, 'Settings', d.can['defender.setPreference'] && active ? h('button', { class: 'es-btn small', text: 'Change setting', onclick: function () { preferenceDialog(prefs).then(function (p) { if (p) { var pd = S.info.defenderPreferences[p.name]; runDeviceOp('defender.setPreference', p, 'Set ' + pd.label + ' to ' + prefValueLabel(pd, p.value) + '.'); } }); } }) : null),
+            fields(Object.keys(S.info.defenderPreferences).map(function (n) {
+                var managed = pol.settings && pol.settings[n];
+                var v = prefs.values ? prefs.values[n] : undefined;
+                return [S.info.defenderPreferences[n].label, prefValueLabel(S.info.defenderPreferences[n], v) + (managed ? ' · managed by ' + managed : '')];
+            })))));
+    var asr = {};
+    (prefs.asr || []).forEach(function (r) { asr[r.id] = r.action; });
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Attack surface reduction rules' }),
+        pol.asrMdm ? h('div', { class: 'es-note', text: 'ASR rules on this device are managed by MDM.' }) : null,
+        h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' }, h('thead', null, h('tr', null, ['Rule', 'Mode', ''].map(function (t) { return h('th', { text: t }); }))),
+            h('tbody', null, S.info.asrRules.map(function (r) {
+                var mode = asr[r.id] || 'Not configured';
+                var managed = (pol.asrRules || []).indexOf(r.id) >= 0;
+                return h('tr', null, h('td', null, r.name, h('div', { class: 'es-muted es-mono', text: r.id })), h('td', null, badge(mode === 'Enabled' ? 'ok' : mode === 'AuditMode' || mode === 'Warn' ? 'info' : 'none', mode === 'Enabled' ? 'Block' : mode), managed ? h('div', { class: 'es-muted', style: 'font-size:12px', text: 'Group Policy' }) : null),
+                    h('td', null, d.can['defender.asr'] && active && !managed && !pol.asrMdm ? h('button', { class: 'es-btn small', text: 'Change', onclick: function () { asrDialog(r.id, asr[r.id]).then(function (p) { if (p) runDeviceOp('defender.asr', p, 'Set "' + r.name + '" to ' + p.action + '.'); }); } }) : null));
+            }))))));
+    var ex = prefs.exclusions || {};
+    var exRows = [];
+    ['path', 'extension', 'process', 'ip'].forEach(function (k) { if (ex[k] && ex[k].items) ex[k].items.forEach(function (v) { exRows.push([k, v]); }); });
+    var hidden = ['path', 'extension', 'process', 'ip'].some(function (k) { return ex[k] && ex[k].hidden; });
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', null, 'Exclusions', d.can['defender.exclusion'] && active ? h('button', { class: 'es-btn small', text: 'Add or remove', onclick: function () { exclusionDialog().then(function (p) { if (p) runDeviceOp('defender.exclusion', p, (p.action === 'add' ? 'Add ' : 'Remove ') + p.kind + ' exclusion ' + p.value + '.'); }); } }) : null),
+        hidden ? h('div', { class: 'es-note', text: 'Windows hides exclusions on this device (HideExclusionsFromLocalAdmins).' }) : null,
+        exRows.length ? h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' }, h('tbody', null, exRows.map(function (r) {
+            return h('tr', null, h('td', { text: r[0] }), h('td', { class: 'es-mono', text: r[1] }), h('td', null, d.can['defender.exclusion'] && active ? h('button', { class: 'es-btn small', text: 'Remove', onclick: function () { runDeviceOp('defender.exclusion', { action: 'remove', kind: r[0], value: r[1] }, 'Remove ' + r[0] + ' exclusion ' + r[1] + '.'); } }) : null));
+        })))) : h('div', { class: 'es-muted', text: hidden ? '' : 'No exclusions.' })));
+    var det = df.threats && df.threats.detections || [];
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Threat history' }), det.length ? h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+        h('thead', null, h('tr', null, ['Detected', 'Threat', 'Status', 'Resources'].map(function (t) { return h('th', { text: t }); }))),
+        h('tbody', null, det.map(function (t) {
+            return h('tr', null, cell(fmtDate(t.detected)), h('td', null, t.name || t.threatId, t.severityId >= 4 ? h('div', { class: 'es-muted', style: 'font-size:12px', text: 'Severity ' + t.severityId }) : null), h('td', null, badge(t.active ? 'bad' : 'ok', t.active ? 'Active' : (t.actionSuccess ? 'Remediated' : 'Resolved'))), h('td', { class: 'es-mono', style: 'max-width:420px;word-break:break-all', text: (t.resources || []).join('\n') }));
+        })))) : h('div', { class: 'es-muted', text: 'No detections recorded.' })));
+}
+
+function profileDialog(profile) {
+    var boxes = ['Domain', 'Private', 'Public'].map(function (n) { return h('input', { type: 'checkbox', value: n, checked: !profile || profile.name === n }); });
+    function tri(label, id, current) {
+        var s = h('select', { class: 'es-select', id: id }, h('option', { value: '', text: 'No change' }), h('option', { value: 'true', text: 'On' }), h('option', { value: 'false', text: 'Off' }));
+        return h('div', { class: 'es-field' }, h('label', { text: label + (current !== undefined ? ' (now ' + current + ')' : '') }), s);
+    }
+    function act(label, id, current) {
+        var s = h('select', { class: 'es-select', id: id }, h('option', { value: '', text: 'No change' }), h('option', { value: 'Block', text: 'Block' }), h('option', { value: 'Allow', text: 'Allow' }), h('option', { value: 'NotConfigured', text: 'Windows default (not configured)' }));
+        return h('div', { class: 'es-field' }, h('label', { text: label + (current ? ' (now ' + current + ')' : '') }), s);
+    }
+    var ensure = h('input', { type: 'checkbox', checked: true });
+    return dialog({ title: 'Firewall profile', body: h('div', null,
+        h('div', { class: 'es-label', text: 'Profiles' }), h('div', { class: 'es-pill-row', style: 'margin-bottom:10px' }, boxes.map(function (b) { return h('label', { class: 'es-check' }, b, b.value); })),
+        h('div', { class: 'es-form' }, tri('Firewall', 'esPfEnabled', profile && profile.enabled), act('Default inbound', 'esPfIn', profile && profile.defaultInboundAction), act('Default outbound', 'esPfOut', profile && profile.defaultOutboundAction),
+            tri('Notify on blocked listen', 'esPfNotify', profile && profile.notifyOnListen), tri('Log blocked', 'esPfLogB', profile && profile.logBlocked), tri('Log allowed', 'esPfLogA', profile && profile.logAllowed)),
+        h('label', { class: 'es-check' }, ensure, 'If outbound is blocked, create a rule that keeps MeshAgent connected'),
+        h('div', { class: 'es-note', text: 'Changes are checked on the device for MeshAgent lockout and Group Policy conflicts, then confirmed with a fresh connection to MeshCentral. Without confirmation the previous firewall policy is restored automatically.' })),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Continue', kind: 'primary', collect: function () {
+            var p = { profiles: boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }), ensureAgentRule: ensure.checked };
+            [['esPfEnabled', 'enabled'], ['esPfNotify', 'notifyOnListen'], ['esPfLogB', 'logBlocked'], ['esPfLogA', 'logAllowed']].forEach(function (x) { var v = $(x[0]).value; if (v) p[x[1]] = v === 'true'; });
+            if ($('esPfIn').value) p.defaultInboundAction = $('esPfIn').value;
+            if ($('esPfOut').value) p.defaultOutboundAction = $('esPfOut').value;
+            return p;
+        } }] });
+}
+
+function ruleDialog(rule) {
+    var r = rule || { direction: 'Inbound', action: 'Allow', enabled: true, profiles: ['Any'], protocol: 'TCP', localPorts: ['Any'], remotePorts: ['Any'], localAddresses: ['Any'], remoteAddresses: ['Any'], program: 'Any', service: 'Any', displayName: '', description: '' };
+    function input(id, label, value, full) { return h('div', { class: 'es-field' + (full ? ' full' : '') }, h('label', { text: label }), h('input', { class: 'es-input', id: id, value: value })); }
+    function select(id, label, options, value) { var s = h('select', { class: 'es-select', id: id }, options.map(function (o) { return h('option', { value: o, text: o }); })); s.value = value; return h('div', { class: 'es-field' }, h('label', { text: label }), s); }
+    var ack = h('input', { type: 'checkbox' });
+    var join = function (l) { return (l || []).join(', '); };
+    return dialog({ title: rule ? 'Edit firewall rule' : 'New firewall rule', wide: true, body: h('div', null, h('div', { class: 'es-form' },
+        input('esRuName', 'Name', r.displayName, true), input('esRuDesc', 'Description', r.description || '', true),
+        select('esRuDir', 'Direction', ['Inbound', 'Outbound'], r.direction), select('esRuAct', 'Action', ['Allow', 'Block'], r.action),
+        select('esRuEn', 'Enabled', ['true', 'false'], String(r.enabled !== false)), input('esRuProf', 'Profiles (Any, Domain, Private, Public)', join(r.profiles || [r.profile])),
+        select('esRuProto', 'Protocol', ['TCP', 'UDP', 'ICMPv4', 'ICMPv6', 'Any'], r.protocol), input('esRuLp', 'Local ports (e.g. 443, 5000-5100, Any)', join(r.localPorts)),
+        input('esRuRp', 'Remote ports', join(r.remotePorts)), input('esRuLa', 'Local addresses', join(r.localAddresses)), input('esRuRa', 'Remote addresses (IP, subnet, range, LocalSubnet, Any)', join(r.remoteAddresses)),
+        input('esRuProg', 'Program (full path or Any)', r.program || 'Any'), input('esRuSvc', 'Service (name or Any)', r.service || 'Any')),
+        h('label', { class: 'es-check' }, ack, 'I understand this may affect remote administration (RDP, WinRM, SSH)'),
+        h('div', { class: 'es-note', text: 'Rules that would block MeshAgent from reaching MeshCentral are refused. New rules are created in the "Endpoint Security" group.' })),
+        actions: [{ label: 'Cancel', value: null }, { label: rule ? 'Save rule' : 'Create rule', kind: 'primary', collect: function () {
+            var v = function (id) { return $(id).value; };
+            return { ack: ack.checked, rule: { displayName: v('esRuName'), description: v('esRuDesc'), direction: v('esRuDir'), action: v('esRuAct'), enabled: v('esRuEn') === 'true', profiles: v('esRuProf'), protocol: v('esRuProto'),
+                localPorts: v('esRuLp'), remotePorts: v('esRuRp'), localAddresses: v('esRuLa'), remoteAddresses: v('esRuRa'), program: v('esRuProg'), service: v('esRuSvc') } };
+        } }] });
+}
+
+function renderFirewall(body) {
+    var d = S.device, fw = d.state.snapshot.firewall || {};
+    if (!fw.available) { body.appendChild(h('div', { class: 'es-note warn', text: fw.reason || 'Windows Firewall information is unavailable.' })); return; }
+    if (fw.securityCenter && fw.securityCenter.length) body.appendChild(h('div', { class: 'es-note', text: 'Registered firewall products: ' + fw.securityCenter.map(function (p) { return p.name + (p.enabled ? '' : ' (off)'); }).join(', ') }));
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', null, 'Profiles', d.can['firewall.setProfile'] ? h('button', { class: 'es-btn small', text: 'Change profiles', onclick: function () { profileDialog(null).then(function (p) { if (p) runDeviceOp('firewall.setProfile', p, 'Apply firewall profile changes to ' + p.profiles.join(', ') + '.'); }); } }) : null),
+        h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+            h('thead', null, h('tr', null, ['Profile', 'Firewall', 'Inbound', 'Outbound', 'Local rules', 'Group Policy', ''].map(function (t) { return h('th', { text: t }); }))),
+            h('tbody', null, (fw.profiles || []).map(function (p) {
+                var gpo = p.gpo && Object.keys(p.gpo).filter(function (k) { return p.gpo[k] && p.gpo[k] !== 'NotConfigured'; }).join(', ');
+                return h('tr', null, cell(p.name), h('td', null, badge(p.enabled === 'True' ? 'ok' : 'bad', p.enabled === 'True' ? 'On' : 'Off')), cell(p.defaultInboundAction), cell(p.defaultOutboundAction), cell(p.allowLocalFirewallRules === 'False' ? 'Ignored by policy' : 'Applied'), cell(gpo || '—'),
+                    h('td', null, d.can['firewall.setProfile'] ? h('button', { class: 'es-btn small', text: 'Change', onclick: function () { profileDialog(p).then(function (x) { if (x) runDeviceOp('firewall.setProfile', x, 'Apply firewall profile changes to ' + x.profiles.join(', ') + '.'); }); } }) : null));
+            })))),
+        fw.connections && fw.connections.length ? h('p', { class: 'es-muted', style: 'font-size:12px', text: 'Networks: ' + fw.connections.map(function (c) { return c.name + ' (' + c.category + ')'; }).join(', ') }) : null,
+        fw.ruleCounts ? h('p', { class: 'es-muted', style: 'font-size:12px', text: fw.ruleCounts.total + ' rules · ' + fw.ruleCounts.enabled + ' enabled · ' + fw.ruleCounts.policy + ' from Group Policy/MDM' }) : null));
+
+    var rulesSection = h('section', { class: 'es-section' });
+    body.appendChild(rulesSection);
+    function renderRules() {
+        clear(rulesSection);
+        var header = h('h2', null, 'Rules', h('span', { class: 'es-actions' },
+            d.can['firewall.createRule'] ? h('button', { class: 'es-btn small primary', text: 'New rule', onclick: function () { ruleDialog(null).then(function (x) { if (x) runDeviceOp('firewall.createRule', { rule: x.rule, acknowledgeRemoteAccess: x.ack }, 'Create firewall rule "' + x.rule.displayName + '".'); }); } }) : null,
+            d.device.online && d.can['firewall.rules'] ? h('button', { class: 'es-btn small', text: S.rules ? 'Reload rules' : 'Load rules', onclick: loadRules } ) : null));
+        rulesSection.appendChild(header);
+        if (!S.rules) { rulesSection.appendChild(h('div', { class: 'es-muted', text: d.device.online ? 'Rules are read from the device on demand.' : 'The device is offline.' })); return; }
+        var search = h('input', { class: 'es-input', type: 'search', placeholder: 'Filter rules', value: S.ruleFilter, oninput: function () { S.ruleFilter = search.value; renderList(); } });
+        rulesSection.appendChild(h('div', { style: 'margin-bottom:8px' }, search, h('span', { class: 'es-muted', style: 'margin-left:10px', text: S.rules.total + ' rules' + (S.rules.truncated ? ' (truncated)' : '') })));
+        var holder = h('div', { class: 'es-table-wrap standalone', style: 'max-height:520px' });
+        rulesSection.appendChild(holder);
+        function renderList() {
+            var q = S.ruleFilter.toLowerCase();
+            var list = S.rules.rules.filter(function (r) { return !q || (r.displayName + ' ' + r.group + ' ' + r.program + ' ' + r.localPorts.join(',')).toLowerCase().indexOf(q) >= 0; }).slice(0, 500);
+            clear(holder).appendChild(h('table', { class: 'es-table' },
+                h('thead', null, h('tr', null, ['Name', 'Dir', 'Action', 'On', 'Profile', 'Protocol / ports', 'Program', 'Source', ''].map(function (t) { return h('th', { text: t }); }))),
+                h('tbody', null, list.map(function (r) {
+                    return h('tr', null, h('td', null, r.displayName, r.group ? h('div', { class: 'es-muted', style: 'font-size:12px', text: r.group }) : null), cell(r.direction === 'Inbound' ? 'In' : 'Out'),
+                        h('td', null, badge(r.action === 'Block' ? 'bad' : 'ok', r.action)), cell(r.enabled ? 'Yes' : 'No'), cell(r.profile),
+                        h('td', { class: 'es-mono', text: r.protocol + (r.localPorts.join(',') !== 'Any' ? ' L:' + r.localPorts.join(',') : '') + (r.remotePorts.join(',') !== 'Any' ? ' R:' + r.remotePorts.join(',') : '') }),
+                        h('td', { class: 'es-mono', style: 'max-width:260px;word-break:break-all', text: r.program }), cell(r.source),
+                        h('td', null, r.editable && d.can['firewall.updateRule'] ? h('span', { class: 'es-actions' },
+                            h('button', { class: 'es-btn small', text: r.enabled ? 'Disable' : 'Enable', onclick: function () { runDeviceOp('firewall.updateRule', { name: r.name, rule: { enabled: !r.enabled }, acknowledgeRemoteAccess: true }, (r.enabled ? 'Disable' : 'Enable') + ' rule "' + r.displayName + '".'); } }),
+                            h('button', { class: 'es-btn small', text: 'Edit', onclick: function () { ruleDialog(r).then(function (x) { if (x) runDeviceOp('firewall.updateRule', { name: r.name, rule: x.rule, acknowledgeRemoteAccess: x.ack }, 'Change rule "' + r.displayName + '".'); }); } }),
+                            d.can['firewall.deleteRule'] ? h('button', { class: 'es-btn small danger', text: 'Delete', onclick: function () { runDeviceOp('firewall.deleteRule', { name: r.name, acknowledgeRemoteAccess: true }, 'Delete rule "' + r.displayName + '".'); } }) : null) : null));
+                }))));
+        }
+        renderList();
+    }
+    function loadRules() {
+        request('operation', { nodeid: d.device.nodeid, op: 'firewall.rules', params: {} }, { busy: 'Reading firewall rules from the device…' }).then(function (r) { S.rules = r; renderRules(); }).catch(fail);
+    }
+    renderRules();
+}
+
+function revealDialog(key) {
+    var reason = h('input', { class: 'es-input', maxlength: 500, placeholder: 'e.g. Ticket 1234 — user locked out after firmware update' });
+    dialog({ title: 'Reveal recovery key ' + key.keyId, body: h('div', null, h('p', { text: (key.nodeName || '') + ' · ' + (key.mountPoint || '') + ' · ' + key.status }), h('div', { class: 'es-field' }, h('label', { text: 'Reason (required, audited)' }), reason)),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Reveal', kind: 'primary', collect: function () { return reason.value; } }] }).then(function (r) {
+        if (!r) return;
+        return request('keys.reveal', { keyId: key.id, reason: r }, { busy: 'Decrypting recovery key…' }).then(function (k) {
+            var secret = h('div', { class: 'es-secret', text: k.password });
+            return dialog({ title: 'Recovery key ' + k.keyId, body: h('div', null, h('p', { text: (k.nodeName || '') + ' · ' + (k.mountPoint || '') }), h('p', { class: 'es-muted es-mono', text: 'Protector ' + k.protectorId }), secret,
+                h('div', { class: 'es-note warn', text: 'This reveal was recorded. After the key is used, rotate it from the BitLocker tab.' })),
+                actions: [{ label: 'Copy', kind: '', value: 'copy' }, { label: 'Close', kind: 'primary', value: null }] }).then(function (v) {
+                if (v === 'copy' && navigator.clipboard) navigator.clipboard.writeText(k.password).then(function () { toast('Copied.'); }, function () { toast('Copy failed; select the key manually.', true); });
+            });
+        });
+    }).catch(fail);
+}
+
+function keyTable(list, showDevice) {
+    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+        h('thead', null, h('tr', null, (showDevice ? ['Device'] : []).concat(['Volume', 'Key ID', 'Status', 'Source', 'Escrowed', 'Device verified', 'Last seen', '']).map(function (t) { return h('th', { text: t }); }))),
+        h('tbody', null, list.map(function (k) {
+            return h('tr', null, showDevice ? cell(k.nodeName || k.nodeid) : null, cell(k.mountPoint + ' ' + (k.volumeType === 'OperatingSystem' ? '(OS)' : '')), h('td', { class: 'es-mono', title: k.protectorId, text: k.keyId }),
+                h('td', null, badge(k.status === 'active' ? 'ok' : 'none', k.status)), cell(k.source), cell(fmtDate(k.firstEscrowedAt)), cell(k.deviceVerifiedAt ? fmtDate(k.deviceVerifiedAt) : 'Not yet'), cell(fmtDate(k.lastSeenOnDeviceAt)),
+                h('td', null, can('can_view_recovery_keys') ? h('button', { class: 'es-btn small', text: 'Reveal', onclick: function () { revealDialog(k); } }) : null));
+        }))));
+}
+
+function renderDeviceKeys(body) {
+    var keys = S.device.keys;
+    if (!S.device.can.revealKeys && can('can_view_recovery_keys')) body.appendChild(h('div', { class: 'es-note', text: 'Revealing keys for this device requires full rights on its device group.' }));
+    body.appendChild(keys.length ? keyTable(keys, false) : h('div', { class: 'es-empty', text: 'No recovery keys are escrowed for this device.' }));
+}
+
+function auditTable(entries) {
+    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+        h('thead', null, h('tr', null, ['Time', 'User', 'Action', 'Outcome', 'Device', 'Details'].map(function (t) { return h('th', { text: t }); }))),
+        h('tbody', null, entries.map(function (e) {
+            return h('tr', null, cell(fmtDate(e.time)), cell(e.user), cell(e.action), h('td', null, badge(e.outcome === 'success' ? 'ok' : e.outcome === 'refused' ? 'warn' : 'bad', e.outcome)), cell(e.nodeName || '—'),
+                h('td', { style: 'max-width:520px;word-break:break-word' }, e.details || '', e.reason ? h('div', { class: 'es-muted', text: 'Reason: ' + e.reason }) : null));
+        }))));
+}
+
+function renderDeviceHistory(body) {
+    if (!can('can_view_audit')) { body.appendChild(h('div', { class: 'es-empty', text: 'Viewing history requires the audit permission.' })); return; }
+    body.appendChild(S.device.history.length ? auditTable(S.device.history) : h('div', { class: 'es-empty', text: 'No Endpoint Security activity recorded for this device.' }));
+}
+
+// ---------- recovery key search ----------
+function renderKeysTab(body) {
+    var q = h('input', { class: 'es-input', type: 'search', placeholder: 'Key ID (first 8 characters shown on the recovery screen) or device name', style: 'min-width:420px' });
+    var results = h('div', { style: 'margin-top:12px' });
+    function run() { request('keys.search', { query: q.value }, { busy: 'Searching…' }).then(function (r) { clear(results).appendChild(r.keys.length ? keyTable(r.keys, true) : h('div', { class: 'es-empty', text: 'No escrowed keys match.' })); }).catch(fail); }
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
+    body.appendChild(h('div', { class: 'es-note', text: 'Escrowed keys remain available when devices are offline, lost or deleted from MeshCentral. Every reveal is recorded with its reason.' }));
+    body.appendChild(h('div', { class: 'es-toolbar', style: 'border-radius:10px' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export key inventory (no secrets)', onclick: function () { exportReport('keys'); } })));
+    body.appendChild(results);
+    run();
+}
+
+// ---------- policies ----------
+function policyEditor(policy) {
+    var p = JSON.parse(JSON.stringify(policy));
+    var root = h('div');
+    function cb(obj, key, label) { var b = h('input', { type: 'checkbox', checked: obj[key], onchange: function () { obj[key] = b.checked; } }); return h('label', { class: 'es-check' }, b, label); }
+    function num(obj, key, label, min, max) { var i = h('input', { class: 'es-input', type: 'number', min: min, max: max, value: obj[key], onchange: function () { obj[key] = Number(i.value); } }); return h('div', { class: 'es-field' }, h('label', { text: label }), i); }
+    var methods = h('div', { class: 'es-pill-row' }, S.info.enableMethods.map(function (m) { var b = h('input', { type: 'checkbox', checked: p.bitlocker.allowedMethods.indexOf(m) >= 0, onchange: function () { p.bitlocker.allowedMethods = S.info.enableMethods.filter(function (x, i) { return methods.querySelectorAll('input')[i].checked; }); } }); return h('label', { class: 'es-check' }, b, m); }));
+    var enableMethod = h('select', { class: 'es-select', onchange: function () { p.bitlocker.enableMethod = enableMethod.value; } }, S.info.enableMethods.map(function (m) { return h('option', { value: m, text: words(m) }); }));
+    enableMethod.value = p.bitlocker.enableMethod;
+    var mode = h('select', { class: 'es-select', onchange: function () { p.remediation.mode = mode.value; } }, h('option', { value: 'manual', text: 'Manual (report only)' }), h('option', { value: 'automatic', text: 'Automatic (selected actions)' }));
+    mode.value = p.remediation.mode;
+    var asrBox = h('div');
+    function renderAsr() {
+        clear(asrBox);
+        S.info.asrRules.forEach(function (r) {
+            var s = h('select', { class: 'es-select', onchange: function () { if (s.value) p.defender.requiredAsr[r.id] = s.value; else delete p.defender.requiredAsr[r.id]; } },
+                h('option', { value: '', text: 'Not required' }), h('option', { value: 'AuditMode', text: 'Audit' }), r.warn ? h('option', { value: 'Warn', text: 'Warn' }) : null, h('option', { value: 'Enabled', text: 'Block' }));
+            s.value = p.defender.requiredAsr[r.id] || '';
+            asrBox.appendChild(h('div', { style: 'display:flex;justify-content:space-between;gap:10px;align-items:center;margin:3px 0' }, h('span', { style: 'font-size:13px', text: r.name }), s));
+        });
+    }
+    renderAsr();
+    var labels = { escrowRecoveryKeys: 'Escrow missing recovery keys', updateSignatures: 'Update outdated Defender signatures', enableRealtime: 'Turn real-time protection back on', enableFirewallProfiles: 'Turn disabled firewall profiles on (with rollback)', applyAsr: 'Apply required ASR rules', enableBitLocker: 'Enable BitLocker on the OS volume (only when TPM-ready, no preboot policy, escrow verified, hardware test kept)' };
+    append(root, [
+        h('h3', { text: 'BitLocker' }), cb(p.bitlocker, 'requireOsProtected', 'Operating system volume must be protected'), cb(p.bitlocker, 'requireFixedProtected', 'Fixed data volumes must be protected'),
+        cb(p.bitlocker, 'requireKeyEscrow', 'Recovery keys must be escrowed and verified'), cb(p.bitlocker, 'requireTpmProtector', 'OS volume must use a TPM protector'),
+        h('div', { class: 'es-label', text: 'Approved encryption methods' }), methods, h('div', { class: 'es-field', style: 'margin-top:6px' }, h('label', { text: 'Method when enabling' }), enableMethod),
+        h('h3', { text: 'TPM and Secure Boot' }), cb(p.tpm, 'requirePresent', 'TPM present'), cb(p.tpm, 'requireReady', 'TPM ready'), cb(p.tpm, 'requireVersion2', 'TPM 2.0'),
+        cb(p.secureBoot, 'requireEnabled', 'Secure Boot on'), cb(p.secureBoot, 'requireCa2023', 'Secure Boot 2023 certificates deployed'),
+        h('h3', { text: 'Microsoft Defender' }), cb(p.defender, 'requireRealtime', 'Real-time protection on'), cb(p.defender, 'requireTamperProtection', 'Tamper Protection on'), cb(p.defender, 'requireNoActiveThreats', 'No active threats'),
+        cb(p.defender, 'allowThirdPartyAv', 'Accept a registered third-party antivirus instead of Defender'), num(p.defender, 'maxSignatureAgeDays', 'Maximum signature age (days)', 0, 365),
+        h('details', null, h('summary', { text: 'Required ASR rules' }), asrBox),
+        h('h3', { text: 'Windows Firewall' }), cb(p.firewall, 'requireAllProfiles', 'All profiles enabled'), cb(p.firewall, 'requireInboundBlock', 'Inbound blocked by default'),
+        h('h3', { text: 'Remediation' }), h('div', { class: 'es-field' }, h('label', { text: 'Mode' }), mode),
+        h('div', { class: 'es-note warn', text: 'Automatic remediation also requires the server-wide switch in Settings. Each action runs at most once a day per device, with the same safeguards and audit as manual operations.' }),
+        S.info.remediationActions.map(function (a) { return cb(p.remediation.actions, a, labels[a] || a); })
+    ]);
+    return { element: root, value: function () { return p; } };
+}
+
+function editPolicy(scope, meshid, title, policy) {
+    var editor = policyEditor(policy);
+    dialog({ title: title, wide: true, body: editor.element, actions: [{ label: 'Cancel', value: null }, { label: 'Save policy', kind: 'primary', collect: editor.value }] }).then(function (p) {
+        if (!p) return;
+        return request('policy.save', { scope: scope, meshid: meshid, policy: p }, { busy: 'Saving policy…' }).then(function (r) { toast('Policy saved; ' + r.reevaluated + ' device(s) re-evaluated.'); showDashboard('policies'); });
+    }).catch(fail);
+}
+
+function renderPolicies(body) {
+    request('policies', {}, { busy: 'Loading policies…' }).then(function (data) {
+        clear(body);
+        body.appendChild(h('div', { class: 'es-note', text: 'A device-group policy replaces the global policy for that group. Device exceptions are managed on each device\'s Overview.' }));
+        body.appendChild(h('section', { class: 'es-section' }, h('h2', null, 'Global policy', data.global.canEdit ? h('button', { class: 'es-btn small primary', text: 'Edit', onclick: function () { editPolicy('global', null, 'Global policy', data.global.policy); } }) : null),
+            h('p', { class: 'es-muted', text: data.global.configured ? 'Updated ' + fmtDate(data.global.updatedAt) + ' by ' + data.global.updatedBy : 'Using built-in defaults.' }),
+            h('p', { text: 'Remediation: ' + data.global.policy.remediation.mode })));
+        body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Device-group policies' }), data.groups.length ? h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+            h('thead', null, h('tr', null, ['Device group', 'Policy', 'Remediation', ''].map(function (t) { return h('th', { text: t }); }))),
+            h('tbody', null, data.groups.map(function (g) {
+                return h('tr', null, cell(g.name), cell(g.policy ? 'Group policy (updated ' + fmtDate(g.updatedAt) + ')' : 'Inherits global'), cell(g.policy ? g.policy.remediation.mode : '—'),
+                    h('td', null, g.canEdit ? h('span', { class: 'es-actions' },
+                        h('button', { class: 'es-btn small', text: g.policy ? 'Edit' : 'Override', onclick: function () { editPolicy('group', g.meshid, 'Policy: ' + g.name, g.policy || data.global.policy); } }),
+                        g.policy ? h('button', { class: 'es-btn small', text: 'Remove', onclick: function () { request('policy.save', { scope: 'group', meshid: g.meshid, remove: true }).then(function () { showDashboard('policies'); }).catch(fail); } }) : null) : null));
+            })))) : h('div', { class: 'es-muted', text: 'No accessible device groups.' })));
+    }).catch(fail);
+}
+
+// ---------- audit ----------
+function renderAudit(body) {
+    var q = h('input', { class: 'es-input', type: 'search', placeholder: 'Filter by action, user, device, details' });
+    var holder = h('div', { style: 'margin-top:12px' });
+    function run() { request('audit', { query: q.value }, { busy: 'Loading audit history…' }).then(function (r) { clear(holder).appendChild(r.entries.length ? auditTable(r.entries) : h('div', { class: 'es-empty', text: 'No entries.' })); if (r.total > r.entries.length) holder.appendChild(h('p', { class: 'es-muted', text: 'Showing the newest ' + r.entries.length + ' of ' + r.total + '. Export for the full list.' })); }).catch(fail); }
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
+    body.appendChild(h('div', { class: 'es-toolbar', style: 'border-radius:10px' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('audit'); } })));
+    body.appendChild(holder);
+    run();
+}
+
+// ---------- settings ----------
+function renderSettings(body) {
+    var s = JSON.parse(JSON.stringify(S.info.settings));
+    function num(key, label, min, max) { var i = h('input', { class: 'es-input', type: 'number', min: min, max: max, value: s[key], onchange: function () { s[key] = Number(i.value); } }); return h('div', { class: 'es-field' }, h('label', { text: label }), i); }
+    function cb(key, label) { var b = h('input', { type: 'checkbox', checked: s[key], onchange: function () { s[key] = b.checked; } }); return h('label', { class: 'es-check full' }, b, label); }
+    var vault = S.info.vault;
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Collection and safety' }), h('div', { class: 'es-form' },
+        num('refreshIntervalHours', 'Automatic refresh interval (hours)', 1, 168), num('staleAfterHours', 'Treat data as stale after (hours)', 1, 2160),
+        num('refreshConcurrency', 'Concurrent refreshes', 1, 32), num('queueExpiryDays', 'Queued operations expire after (days)', 1, 90),
+        num('firewallRollbackSeconds', 'Firewall automatic rollback window (seconds)', 60, 1800), num('auditRetentionDays', 'Audit retention (days)', 30, 3650),
+        cb('firewallConnectivityTest', 'Confirm firewall changes with a new agent connection to the server (disable only if agents connect through a proxy)'),
+        cb('importNativeKeys', 'Import recovery keys MeshCentral already collected in device information'),
+        cb('autoRemediationEnabled', 'Allow automatic remediation (policies must also opt in; off by default)')),
+        h('div', { class: 'es-actions', style: 'margin-top:12px' }, h('button', { class: 'es-btn primary', text: 'Save settings', onclick: function () {
+            request('settings.save', { settings: s }, { busy: 'Saving…' }).then(function (r) { S.info.settings = r.settings; toast('Settings saved.'); }).catch(fail);
+        } }))));
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', null, 'Recovery key vault', badge(vault.state === 'open' ? 'ok' : 'bad', vault.state)),
+        fields([['Key file', h('span', { class: 'es-mono', text: vault.file || '' })], ['Active key', vault.activeKid], ['Keys in file', (vault.keyIds || []).length], vault.error ? ['Error', vault.error] : null]),
+        h('div', { class: 'es-note warn', text: 'Recovery keys are encrypted with this key file, which is kept outside the MeshCentral database. Back it up separately (or include it in a passphrase-protected backup below). Without it, escrowed keys cannot be decrypted.' }),
+        h('div', { class: 'es-actions' }, h('button', { class: 'es-btn', text: 'Rotate vault key', disabled: vault.state !== 'open', onclick: function () {
+            dialog({ title: 'Rotate vault key', body: h('p', { text: 'A new vault key is added and every escrowed key is re-encrypted with it. Previous keys stay in the key file so older backups still decrypt.' }), actions: [{ label: 'Cancel', value: null }, { label: 'Rotate', kind: 'primary', value: true }] })
+                .then(function (ok) { if (ok) return request('vault.rotate', {}, { busy: 'Re-encrypting…' }).then(function (r) { toast(r.reencrypted + ' record(s) re-encrypted.'); }); }).catch(fail);
+        } }))));
+    var includeAudit = h('input', { type: 'checkbox', checked: true }), includeKey = h('input', { type: 'checkbox' }), pass = h('input', { class: 'es-input', type: 'password', placeholder: 'Passphrase (12+ characters)', autocomplete: 'new-password' });
+    var file = h('input', { type: 'file', accept: '.json,application/json' }), rpass = h('input', { class: 'es-input', type: 'password', placeholder: 'Passphrase (if the backup includes the vault key)', autocomplete: 'off' }), rconfirm = h('input', { class: 'es-input', placeholder: 'RESTORE ENDPOINT SECURITY', autocomplete: 'off' });
+    body.appendChild(h('section', { class: 'es-section' }, h('h2', { text: 'Backup and restore' }),
+        h('label', { class: 'es-check' }, includeAudit, 'Include audit history'), h('label', { class: 'es-check' }, includeKey, 'Include the vault key, protected by a passphrase'), pass,
+        h('div', { class: 'es-actions', style: 'margin-top:8px' }, h('button', { class: 'es-btn primary', text: 'Download backup', onclick: function () {
+            request('backup.export', { includeAudit: includeAudit.checked, includeVaultKey: includeKey.checked, passphrase: pass.value }, { busy: 'Preparing backup…' }).then(function (r) { download(r.filename, JSON.stringify(r.backup), 'application/json'); toast('Backup downloaded.'); }).catch(fail);
+        } })),
+        h('h3', { text: 'Restore' }), h('p', { class: 'es-muted', text: 'Restore merges records into this domain. Existing recovery key records are never overwritten.' }), file, rpass, rconfirm,
+        h('div', { class: 'es-actions', style: 'margin-top:8px' }, h('button', { class: 'es-btn danger', text: 'Restore', onclick: function () {
+            if (!file.files[0]) { toast('Choose a backup file.', true); return; }
+            var reader = new FileReader();
+            reader.onload = function () {
+                var backup; try { backup = JSON.parse(reader.result); } catch (e) { toast('The file is not valid JSON.', true); return; }
+                request('backup.restore', { backup: backup, passphrase: rpass.value, confirmText: rconfirm.value }, { busy: 'Restoring…' }).then(function (r) { toast(r.restored + ' restored, ' + r.skipped + ' kept, ' + r.undecryptable + ' undecryptable key record(s).'); }).catch(fail);
+            };
+            reader.readAsText(file.files[0]);
+        } }))));
+}
+
+// ---------- start ----------
+function start() {
+    syncTheme();
+    try {
+        var pd = window.parent.document;
+        new MutationObserver(syncTheme).observe(pd.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'class'] });
+        var t = pd.getElementById('theme-stylesheet');
+        if (t) { new MutationObserver(syncTheme).observe(t, { attributes: true, attributeFilter: ['href'] }); t.addEventListener('load', syncTheme); }
+        $('esTheme').addEventListener('load', syncTheme);
+    } catch (error) { /* Cross-frame access is best effort. */ }
+    request('bootstrap', {}, { busy: 'Loading…' }).then(function (info) {
+        S.info = info; S.perms = info.permissions || [];
+        if (boot.mode === 'device' && boot.nodeid) { $('esTabs').innerHTML = ''; openDevice(boot.nodeid); }
+        else showDashboard('devices');
+    }).catch(function (error) {
+        setHeader('Security', '', []);
+        clear($('esBody')).appendChild(h('div', { class: 'es-empty', text: error.message }));
+    });
+}
+start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Every text file is stored and checked out with LF line endings, on every
+# platform, so the release ZIP and the generated agent module are byte-for-byte
+# reproducible no matter where the repository is cloned.
+* text=auto eol=lf
+
+*.zip binary
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Endpoint Security does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include recovery passwords, server URLs, user names or other private data.
+        Report security vulnerabilities privately instead: see SECURITY.md.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Endpoint Security version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: meshcentral-version
+    attributes:
+      label: MeshCentral version and database
+      placeholder: "1.3.2, NeDB"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Affected device (Windows edition and build)
+      placeholder: "Windows 11 Pro 24H2 (26100.x)"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [BitLocker, Recovery keys, TPM / Secure Boot, Defender, Firewall, Dashboard / policies, Installation / upgrade, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or server log lines
+      description: Lines starting with `[endpointsecurity]` from the MeshCentral console or log, and the error shown in the UI.
+      render: text

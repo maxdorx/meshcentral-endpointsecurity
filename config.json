@@ -1,0 +1,17 @@
+{
+  "name": "Endpoint Security",
+  "shortName": "endpointsecurity",
+  "version": "1.0.0",
+  "author": "maxdorx",
+  "description": "BitLocker with server-side recovery key escrow, TPM and Secure Boot, Microsoft Defender and Windows Firewall management with policies, compliance and audit.",
+  "hasAdminPanel": true,
+  "homepage": "https://github.com/maxdorx/meshcentral-endpointsecurity",
+  "changelogUrl": "https://raw.githubusercontent.com/maxdorx/meshcentral-endpointsecurity/endpointsecurity-current/CHANGELOG.md",
+  "configUrl": "https://raw.githubusercontent.com/maxdorx/meshcentral-endpointsecurity/endpointsecurity-current/config.json",
+  "downloadUrl": "https://raw.githubusercontent.com/maxdorx/meshcentral-endpointsecurity/endpointsecurity-current/release-assets/MeshCentral-EndpointSecurity.zip",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maxdorx/meshcentral-endpointsecurity.git"
+  },
+  "meshCentralCompat": ">=1.3.2"
+}

@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+  - type: textarea
+    id: safety
+    attributes:
+      label: Risks for unattended devices
+      description: Could this lock a device out, make it wait at boot, or weaken protection? How should that be prevented?
