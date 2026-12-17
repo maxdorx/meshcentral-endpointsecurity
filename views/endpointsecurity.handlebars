@@ -103,7 +103,7 @@ html.es-classic .es-progress { display: none; }
 var boot = window.ES_BOOT || {};
 var S = {
     info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {},
-    filter: { mesh: '', search: '', status: '', agent: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
+    filter: { mesh: '', search: '', status: '', agent: '', bitlocker: '', tpm: '', secureboot: '', defender: '', firewall: '', keys: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
 };
 // 'modern' (default3, Bootstrap) or 'classic' (default, style.css), from the page around this frame.
 var UI = 'classic';
@@ -405,6 +405,10 @@ function rowMatches(r) {
     var f = S.filter;
     if (f.agent === 'online' && !r.online) return false;
     if (f.agent === 'offline' && r.online) return false;
+    for (var i = 0; i < DEVICE_FILTERS.length; i++) {
+        var name = DEVICE_FILTERS[i][0];
+        if (name !== 'agent' && f[name] && !deviceFilterMatches(r, name, f[name])) return false;
+    }
     if (f.search && (r.name + ' ' + r.meshName + ' ' + (r.osdesc || '')).toLowerCase().indexOf(f.search.toLowerCase()) < 0) return false;
     if (f.status === 'stale') return r.stale || !r.collectedAt;
     if (f.status === 'offline') return !r.online;
@@ -412,6 +416,54 @@ function rowMatches(r) {
     if (f.status === 'defender') return r.summary && r.summary.defender.realtime === false;
     if (f.status === 'firewall') return r.summary && r.summary.firewall.profilesTotal > 0 && r.summary.firewall.profilesEnabled < r.summary.firewall.profilesTotal;
     if (f.status) return r.overall === f.status;
+    return true;
+}
+
+// Dropdown filters under the toolbar: [state key, label for "all", options].
+var DEVICE_FILTERS = [
+    ['agent', 'All agent states', [['online', 'Online'], ['offline', 'Offline']]],
+    ['bitlocker', 'BitLocker: all', [['protected', 'Protected'], ['encrypting', 'Encrypting or decrypting'], ['suspended', 'Suspended'], ['waiting', 'Waiting for activation'], ['off', 'Off'], ['ready', 'Off, ready to enable'], ['unavailable', 'Not available']]],
+    ['tpm', 'TPM: all', [['ready2', 'TPM 2.0, ready'], ['notready', 'Present, not ready'], ['v12', 'TPM 1.2'], ['none', 'No TPM']]],
+    ['secureboot', 'Secure Boot: all', [['on', 'On'], ['offuefi', 'Off (UEFI, firmware setting)'], ['legacy', 'Legacy BIOS']]],
+    ['defender', 'Defender: all', [['on', 'Real-time on'], ['realtimeoff', 'Real-time off'], ['otherav', 'Passive or other antivirus'], ['threats', 'Active threats'], ['oldsig', 'Signatures older than 7 days'], ['unavailable', 'Not available']]],
+    ['firewall', 'Firewall: all', [['allon', 'All profiles on'], ['someoff', 'One or more profiles off'], ['unavailable', 'Not available']]],
+    ['keys', 'Recovery keys: all', [['escrowed', 'Escrowed'], ['missing', 'BitLocker on, no key escrowed']]]
+];
+
+// Devices without collected data match no filter except the agent state.
+function deviceFilterMatches(r, name, value) {
+    var s = r.summary;
+    if (!s) return false;
+    var os = s.bitlocker.os, st = os ? os.state : null, t = s.tpm, b = s.secureBoot, d = s.defender, fw = s.firewall;
+    var tpm2Ready = t.present === true && t.ready === true && String(t.version || '').charAt(0) === '2';
+    var normalMode = !d.mode || d.mode === 'Normal';
+    switch (name + ':' + value) {
+        case 'bitlocker:protected': return st === 'Protected';
+        case 'bitlocker:encrypting': return st === 'Encrypting' || st === 'Decrypting';
+        case 'bitlocker:suspended': return st === 'Suspended';
+        case 'bitlocker:waiting': return st === 'WaitingForActivation';
+        case 'bitlocker:off': return s.bitlocker.available && st === 'Unprotected';
+        case 'bitlocker:ready': return s.bitlocker.available && st === 'Unprotected' && tpm2Ready && !s.bitlocker.prebootRequired;
+        case 'bitlocker:unavailable': return !s.bitlocker.available;
+        case 'tpm:ready2': return tpm2Ready;
+        case 'tpm:notready': return t.present === true && t.ready === false;
+        case 'tpm:v12': return t.present === true && String(t.version || '').charAt(0) === '1';
+        case 'tpm:none': return t.present === false;
+        case 'secureboot:on': return b.enabled === true;
+        case 'secureboot:offuefi': return b.enabled === false && b.uefi !== false;
+        case 'secureboot:legacy': return b.uefi === false;
+        case 'defender:on': return d.available && normalMode && d.realtime === true;
+        case 'defender:realtimeoff': return d.available && normalMode && d.realtime === false;
+        case 'defender:otherav': return !normalMode || (!d.available && d.thirdParty.length > 0);
+        case 'defender:threats': return d.activeThreats > 0;
+        case 'defender:oldsig': return d.signatureAgeDays !== null && d.signatureAgeDays > 7;
+        case 'defender:unavailable': return !d.available && d.thirdParty.length === 0;
+        case 'firewall:allon': return fw.available && fw.profilesTotal > 0 && fw.profilesEnabled === fw.profilesTotal;
+        case 'firewall:someoff': return fw.profilesTotal > 0 && fw.profilesEnabled < fw.profilesTotal;
+        case 'firewall:unavailable': return !fw.available;
+        case 'keys:escrowed': return r.keys > 0;
+        case 'keys:missing': return (st === 'Protected' || st === 'Encrypting' || st === 'Suspended') && !r.keys;
+    }
     return true;
 }
 
@@ -470,9 +522,19 @@ function renderDevices(body) {
         h('option', { value: '', text: 'All device groups' }), data.meshes.map(function (m) { return h('option', { value: m.id, text: m.name }); }));
     mesh.value = S.filter.mesh;
     var search = h('input', { class: 'es-input', type: 'search', placeholder: 'Search devices', value: S.filter.search, oninput: function () { S.filter.search = search.value; renderTable(); } });
-    var agent = h('select', { class: 'es-select', 'aria-label': 'Agent status', onchange: function () { S.filter.agent = agent.value; renderTable(); } },
-        h('option', { value: '', text: 'All agent states' }), h('option', { value: 'online', text: 'Online' }), h('option', { value: 'offline', text: 'Offline' }));
-    agent.value = S.filter.agent;
+    var selects = DEVICE_FILTERS.map(function (def) {
+        var sel = h('select', { class: 'es-select', 'aria-label': def[1], onchange: function () { S.filter[def[0]] = sel.value; renderTable(); } },
+            h('option', { value: '', text: def[1] }), def[2].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+        sel.value = S.filter[def[0]] || '';
+        return sel;
+    });
+    var agent = selects[0];
+    var shown = h('span', { class: 'es-muted' });
+    var clearFilters = h('button', { class: 'es-btn', text: 'Clear filters', onclick: function () {
+        DEVICE_FILTERS.forEach(function (def, i) { S.filter[def[0]] = ''; selects[i].value = ''; });
+        S.filter.status = ''; S.filter.search = ''; search.value = '';
+        renderDevices(body);
+    } });
     var visible = function () { return rows.filter(rowMatches); };
     var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
     var bulkSelect = h('select', { class: 'es-select', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
@@ -480,11 +542,17 @@ function renderDevices(body) {
         can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
         h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }));
     body.appendChild(toolbar);
+    body.appendChild(h('div', { class: 'es-toolbar' }, selects.slice(1), clearFilters, h('span', { class: 'es-spacer' }), shown));
     var wrap = h('div', { class: 'es-table-wrap' });
     body.appendChild(wrap);
 
     function renderTable() {
         var list = visible();
+        // Bulk actions apply to what is listed: a filter drops hidden devices from the selection.
+        var listed = {};
+        list.forEach(function (r) { listed[r.nodeid] = true; });
+        Object.keys(S.selected).forEach(function (id) { if (!listed[id]) delete S.selected[id]; });
+        shown.textContent = 'Showing ' + list.length + ' of ' + rows.length;
         var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all', onchange: function () { list.forEach(function (r) { if (!r.removed) S.selected[r.nodeid] = allBox.checked; }); renderTable(); } });
         allBox.checked = list.length > 0 && list.every(function (r) { return r.removed || S.selected[r.nodeid]; });
         var table = h('table', { class: 'es-table' },

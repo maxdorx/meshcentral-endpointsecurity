@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.2 - 2026-12-17
+
+- More device list filters: BitLocker (including "Off, ready to enable"), TPM, Secure Boot (on, off in UEFI, legacy BIOS), Defender, Firewall and recovery key escrow. They combine with each other, the summary cards, the agent state and the device group. A count shows how many devices are listed, and **Clear filters** resets them.
+- Bulk actions apply only to listed devices: changing a filter removes hidden devices from the selection.
+
 ## 1.1.1 - 2026-12-17
 
 - Filter the device list by agent state (online or offline). The filter combines with the summary cards and the device group, and selecting all picks only the listed devices.
