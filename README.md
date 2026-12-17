@@ -6,7 +6,7 @@
 
 Endpoint Security is a free, open-source [MeshCentral](https://github.com/Ylianst/MeshCentral) plugin that manages BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall on Windows devices through the existing MeshAgent. No extra agent or cloud service is needed.
 
-![Fleet dashboard](docs/screenshots/dashboard-dark.png)
+![Fleet dashboard](docs/screenshots/01-devices.png)
 
 | Module | What you can do |
 |---|---|
@@ -21,17 +21,25 @@ Also included: a dashboard and a **Security** tab on every device, global and de
 <details>
 <summary><strong>More screenshots</strong></summary>
 
+Screenshots show demo data.
+
 | | |
 |---|---|
-| ![Device overview](docs/screenshots/device-overview-dark.png) | ![BitLocker](docs/screenshots/device-bitlocker-dark.png) |
+| ![Filtered device list](docs/screenshots/02-devices-filtered.png) | ![Recovery keys](docs/screenshots/04-recovery-keys.png) |
+| Filters: BitLocker off and ready to enable, online | Escrowed recovery keys across the fleet, with history |
+| ![Device overview](docs/screenshots/08-device-overview.png) | ![BitLocker](docs/screenshots/09-device-bitlocker.png) |
 | Device overview and compliance checks | BitLocker drives, protectors and actions |
-| ![Defender](docs/screenshots/device-defender-dark.png) | ![Firewall](docs/screenshots/device-firewall-dark.png) |
-| Defender status, settings and ASR rules | Firewall profiles and rules |
-| ![Recovery keys](docs/screenshots/recovery-keys-dark.png) | ![Policies](docs/screenshots/policies-dark.png) |
-| Recovery key escrow and history | Global and device group policies |
-| ![TPM and Secure Boot](docs/screenshots/device-tpm-dark.png) | ![Dashboard in light mode](docs/screenshots/dashboard-light.png) |
-| TPM and Secure Boot status | Fleet dashboard in light mode |
-| ![Light mode](docs/screenshots/device-bitlocker-light.png) | ![Classic UI](docs/screenshots/classic-dark-device.png) |
+| ![TPM and Secure Boot](docs/screenshots/10-device-tpm-secureboot.png) | ![Defender](docs/screenshots/11-device-defender-threat.png) |
+| TPM and Secure Boot status | Defender status, settings and ASR rules |
+| ![Firewall](docs/screenshots/12-device-firewall.png) | ![Device recovery keys](docs/screenshots/13-device-recovery-keys.png) |
+| Firewall profiles and rules | A device's recovery keys after a rotation |
+| ![Bulk enable BitLocker](docs/screenshots/03-bulk-enable-dialog.png) | ![Enable BitLocker](docs/screenshots/16-enable-bitlocker-dialog.png) |
+| Bulk action on selected devices | Enabling BitLocker on one device |
+| ![Policies](docs/screenshots/05-policies.png) | ![Audit log](docs/screenshots/06-audit.png) |
+| Global and device group policies | Audit log |
+| ![Settings](docs/screenshots/07-settings.png) | ![Device history](docs/screenshots/15-device-history.png) |
+| Settings, recovery key vault, backup and restore | Per-device history |
+| ![Light mode](docs/screenshots/17-devices-light.png) | ![Classic UI](docs/screenshots/19-classic-device-overview.png) |
 | Light mode | MeshCentral classic UI, night mode |
 
 </details>
