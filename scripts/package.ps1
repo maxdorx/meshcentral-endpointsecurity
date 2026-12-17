@@ -73,7 +73,9 @@ if (-not $NoChannel) {
     Copy-Item -LiteralPath $archive -Destination $channelArchive -Force
 }
 
-$hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+# .NET directly: Get-FileHash is missing when Windows PowerShell 5.1 inherits a PowerShell 7 module path (GitHub runners).
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try { $hash = -join ($sha.ComputeHash([System.IO.File]::ReadAllBytes($archive)) | ForEach-Object { $_.ToString("X2") }) } finally { $sha.Dispose() }
 Write-Output $archive
 Write-Output $latestArchive
 if (-not $NoChannel) { Write-Output $channelArchive }
