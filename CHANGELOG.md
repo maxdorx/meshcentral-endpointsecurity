@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.3 - 2026-12-17
+
+- The Security page fills the window down to the bottom edge. MeshCentral resizes the plugin frame after the page opens (for example when the footer is turned off), and the page now fits itself again whenever that happens.
+
 ## 1.1.2 - 2026-12-17
 
 - More device list filters: BitLocker (including "Off, ready to enable"), TPM, Secure Boot (on, off in UEFI, legacy BIOS), Defender, Firewall and recovery key escrow. They combine with each other, the summary cards, the agent state and the device group. A count shows how many devices are listed, and **Clear filters** resets them.

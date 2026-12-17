@@ -206,7 +206,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         }
         var row = span.querySelector('tr');
         while (row.firstChild) row.removeChild(row.firstChild);
-        if (!tabs || !tabs.length) { span.style.display = 'none'; return true; }
+        if (!tabs || !tabs.length) { span.style.display = 'none'; setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0); return true; }
         tabs.forEach(function (tab) {
             var cell = document.createElement('td');
             cell.tabIndex = 0;
@@ -226,6 +226,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         row.appendChild(end);
         span.style.display = '';
         setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0);
+        setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0);
         return true;
     };
 
@@ -243,12 +244,29 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         } catch (error) { /* History updates are best effort. */ }
     };
 
+    // The plugin frame fills the window below the menus. MeshCentral rewrites
+    // the frame's inline height when its layout changes (footer, menus), and
+    // the sub-menu row appears after the page opens, so the fit is reapplied
+    // whenever the frame's style or source changes.
     plugin.fitSecurityFrame = function fitSecurityFrame() {
         var frame = document.getElementById('p43iframe');
-        if (!frame || (frame.getAttribute('src') || '').indexOf('pin=endpointsecurity') < 0) return;
+        if (!frame) return;
+        if ((frame.getAttribute('src') || '').indexOf('pin=endpointsecurity') < 0) {
+            if (frame.getAttribute('data-endpointsecurity-fit') === '1') { frame.removeAttribute('data-endpointsecurity-fit'); frame.style.maxHeight = ''; }
+            return;
+        }
         var top = frame.getBoundingClientRect().top;
         var height = Math.max(320, Math.floor(window.innerHeight - Math.max(0, top))) + 'px';
+        frame.setAttribute('data-endpointsecurity-fit', '1');
         if (frame.style.height !== height) frame.style.height = height;
+        if (frame.style.maxHeight !== height) frame.style.maxHeight = height;
+        if (frame.getAttribute('data-endpointsecurity-watch') !== '1') {
+            frame.setAttribute('data-endpointsecurity-watch', '1');
+            try {
+                new MutationObserver(function () { setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0); })
+                    .observe(frame, { attributes: true, attributeFilter: ['style', 'src'] });
+            } catch (error) { /* Older browsers keep the fit from page open and resize. */ }
+        }
     };
 
     plugin.openSecurity = function openSecurity() {
