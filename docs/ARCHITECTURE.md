@@ -103,8 +103,8 @@ Verified on 2026-12-16 with MeshCentral 1.3.2 and a Windows 11 Enterprise 24H2 V
 | `esstate` | `esstate/<domain>/<node>` | Last snapshot, summary, compliance, last error, remediation timestamps |
 | `eskey` | `eskey/<domain>/<sha256(node, protector)>` | Encrypted recovery password, fingerprint (HMAC), volume, status, verification times, history |
 | `espolicy` | `espolicy/<domain>/global` or `…/mesh-<id>` | Validated policy |
-| `esexception` | `esexception/<domain>/<node>` | Exempted checks with reason and expiry |
-| `esaudit` | `esaudit/<domain>/<time>-<rand>` | Who, what, outcome, device, details, reason |
+| `esexception` | `esexception/<domain>/<node>` | Exempted checks with author and expiry |
+| `esaudit` | `esaudit/<domain>/<time>-<rand>` | Who, what, outcome, device, details |
 | `essettings` | `essettings/<domain>` | Domain settings |
 | `esqueue` | `esqueue/<domain>/<time>-<rand>` | Queued safe operations for offline devices |
 

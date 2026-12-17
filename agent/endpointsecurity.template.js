@@ -122,7 +122,7 @@ function runScript(op, params, callback) {
     var path = workDir() + '\\es-' + randomHex(12) + '.ps1';
     var paramsB64 = Buffer.from(JSON.stringify(params || {})).toString('base64');
     try { fs.writeFileSync(path, PRELUDE + '\r\n' + SCRIPTS[def.family]); } catch (e) {
-        callback('Unable to stage the operation script: ' + e, null);
+        callback('Could not write the operation script: ' + e, null);
         return;
     }
     // The bootstrap is fed through stdin to `powershell -Command -`, the same
@@ -138,7 +138,7 @@ function runScript(op, params, callback) {
             ['powershell', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '-'], {});
     } catch (e) {
         try { fs.unlinkSync(path); } catch (x) { }
-        callback('Unable to start PowerShell: ' + e, null);
+        callback('Could not start PowerShell: ' + e, null);
         return;
     }
     var stdout = '', stderr = '', finished = false, exitTimer = null;
@@ -151,7 +151,7 @@ function runScript(op, params, callback) {
     }, def.timeout || 120000);
     // Short grace period so output still buffered when the process exits is read.
     child.on('exit', function () { if (!exitTimer) exitTimer = later(function () { finish(null); }, 300); });
-    try { child.stdin.write(bootstrap + '\r\nexit\r\n'); } catch (e) { finish('Unable to send the operation to PowerShell: ' + e); }
+    try { child.stdin.write(bootstrap + '\r\nexit\r\n'); } catch (e) { finish('Could not send the script to PowerShell: ' + e); }
 
     function finish(failure) {
         if (finished) return;
@@ -232,7 +232,7 @@ function firewallApply(rid, params, done) {
             testConnection(target, 1, function (ok, detail) {
                 if (ok) { result.connectivity = 'verified'; reply(rid, true, result); done(); return; }
                 firewallRollback(token, function (restored) {
-                    reply(rid, false, { rolledBack: restored, token: token }, 'New connections to the MeshCentral server failed after the change (' + detail + '). ' + (restored ? 'The previous firewall policy was restored.' : 'Automatic restore failed; the scheduled rollback is still armed.'), 'connectivity-lost');
+                    reply(rid, false, { rolledBack: restored, token: token }, 'The agent could not reconnect to the server after the change (' + detail + '). ' + (restored ? 'The previous firewall policy was restored.' : 'Automatic restore failed. The scheduled rollback task will restore it.'), 'connectivity-lost');
                     done();
                 });
             });
@@ -277,7 +277,7 @@ function consoleaction(args, rights, sessionid, parent) {
     var rid = args.rid;
     if (typeof rid !== 'string' || !/^[0-9a-f]{32}$/.test(rid)) return;
     if (typeof args.op !== 'string' || !OPS.hasOwnProperty(args.op)) { reply(rid, false, null, 'Unknown operation.', 'unknown-op'); return; }
-    if (args.pv !== PROTOCOL_VERSION) { reply(rid, false, null, 'Protocol version mismatch; the agent module will update with the next agent core update.', 'protocol-mismatch'); return; }
+    if (args.pv !== PROTOCOL_VERSION) { reply(rid, false, null, 'Agent module version mismatch. It updates with the next agent core update.', 'protocol-mismatch'); return; }
     if (waiting.length > 20) { reply(rid, false, null, 'The device is busy. Try again shortly.', 'busy'); return; }
     waiting.push({ rid: rid, op: args.op, params: (args.params && typeof args.params === 'object') ? args.params : {} });
     pump();

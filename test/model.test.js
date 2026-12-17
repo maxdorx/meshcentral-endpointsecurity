@@ -105,9 +105,10 @@ test('compliance: unreadable TPM is unknown, not absent', () => {
 });
 
 test('compliance: exceptions exempt checks until they expire', () => {
-    const exceptions = policy.activeExceptions({ items: [{ check: 'bitlocker.osProtected', reason: 'Kiosk' }, { check: 'firewall.inbound', reason: 'old', expiresAt: '2000-01-01T00:00:00Z' }] }, Date.now());
+    const exceptions = policy.activeExceptions({ items: [{ check: 'bitlocker.osProtected', createdBy: 'admin' }, { check: 'firewall.inbound', expiresAt: '2000-01-01T00:00:00Z' }] }, Date.now());
     const result = evaluate(snapshot(), null, null, exceptions);
     assert.equal(result.checks.find((c) => c.id === 'bitlocker.osProtected').status, 'exempt');
+    assert.equal(result.checks.find((c) => c.id === 'bitlocker.osProtected').message, 'Exempt (added by admin, no expiry)');
     assert.equal(exceptions.has('firewall.inbound'), false);
 });
 
@@ -135,7 +136,7 @@ test('remediation planning only includes actions the policy enabled', () => {
 test('operation parameters are rebuilt from a whitelist', () => {
     assert.deepEqual(ops.validateParams('bitlocker.enable', { mountPoint: 'c:', encryptionMethod: 'XtsAes128', evil: 1 }), { mountPoint: 'C:', encryptionMethod: 'XtsAes128', usedSpaceOnly: true });
     assert.throws(() => ops.validateParams('bitlocker.enable', { mountPoint: 'C:\\Windows' }));
-    assert.throws(() => ops.validateParams('bitlocker.suspend', { mountPoint: 'C:', rebootCount: 0 }), /explicitly/);
+    assert.throws(() => ops.validateParams('bitlocker.suspend', { mountPoint: 'C:', rebootCount: 0 }), /Confirm suspending until resumed/);
     assert.equal(ops.validateParams('bitlocker.suspend', { mountPoint: 'C:', rebootCount: 0, indefinite: true }).rebootCount, 0);
     assert.throws(() => ops.validateParams('defender.setPreference', { name: 'ExclusionPath', value: 'C:\\' }), /not managed/);
     assert.throws(() => ops.validateParams('defender.asr', { ruleId: '75668c1f-73b5-4cf0-bb93-3ecf5cb7cc84', action: 'Warn' }), /Warn/);
@@ -144,7 +145,7 @@ test('operation parameters are rebuilt from a whitelist', () => {
 
 test('dangerous Defender exclusions are refused', () => {
     for (const value of ['C:\\', 'C:', 'C:\\*', '*', '%SystemDrive%\\']) {
-        assert.throws(() => ops.validateExclusion({ action: 'add', kind: 'path', value }), /entire drive/, value);
+        assert.throws(() => ops.validateExclusion({ action: 'add', kind: 'path', value }), /Whole drives/, value);
     }
     assert.deepEqual(ops.validateExclusion({ action: 'add', kind: 'path', value: 'D:\\Builds\\cache' }), { action: 'add', kind: 'path', value: 'D:\\Builds\\cache' });
     assert.equal(ops.validateExclusion({ action: 'remove', kind: 'path', value: 'C:\\' }).action, 'remove', 'removing a bad exclusion is allowed');
@@ -165,7 +166,7 @@ test('firewall rule validation rejects unsafe or malformed input', () => {
 test('confirmation levels are enforced on the server', () => {
     assert.throws(() => ops.checkConfirmation('bitlocker.disable', { confirm: true }), /DISABLE BITLOCKER/);
     assert.doesNotThrow(() => ops.checkConfirmation('bitlocker.disable', { confirmText: 'DISABLE BITLOCKER' }));
-    assert.throws(() => ops.checkConfirmation('firewall.deleteRule', {}), /confirmed/);
+    assert.throws(() => ops.checkConfirmation('firewall.deleteRule', {}), /Confirm the operation/);
     assert.doesNotThrow(() => ops.checkConfirmation('refresh', {}));
     assert.equal(ops.CATALOG['bitlocker.disable'].bulk, false, 'decryption is never a bulk operation');
 });

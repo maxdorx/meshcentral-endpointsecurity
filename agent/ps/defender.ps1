@@ -26,8 +26,8 @@ function Es-RequireDefender([switch]$ActiveOnly) {
     if ($ActiveOnly -and $mode -ne 'Normal') {
         # "Not running" is also reported for a few seconds while Defender
         # restarts itself during platform or signature updates.
-        if ($mode -eq 'Not running' -or -not $s.AMServiceEnabled) { Es-Fail 'The Microsoft Defender antimalware service is not running right now (it restarts briefly during updates). Nothing was changed; try again in a few minutes.' 'defender-unavailable' }
-        Es-Fail ('Microsoft Defender is running in "' + $mode + '" mode because another product provides protection. Configuration changes are not enforced in this mode and were not applied.') 'passive-mode'
+        if ($mode -eq 'Not running' -or -not $s.AMServiceEnabled) { Es-Fail 'The Microsoft Defender service is not running. It restarts briefly during updates. Try again in a few minutes.' 'defender-unavailable' }
+        Es-Fail ('Microsoft Defender is in ' + $mode + ' mode because another antivirus is active. Changes are not applied in this mode.') 'passive-mode'
     }
     return $s
 }
@@ -86,21 +86,21 @@ function Es-DefenderScan {
 function Es-DefenderSetPreference {
     $status = Es-RequireDefender -ActiveOnly
     $name = [string](Es-Param 'name' '')
-    if (-not $script:EsPrefRules.ContainsKey($name)) { Es-Fail 'That Defender preference is not managed by Endpoint Security.' 'invalid-params' }
+    if (-not $script:EsPrefRules.ContainsKey($name)) { Es-Fail 'This Defender setting is not supported.' 'invalid-params' }
     $rule = $script:EsPrefRules[$name]
     $raw = Es-Param 'value' $null
     if ($rule.kind -eq 'bool') { if ($raw -isnot [bool]) { Es-Fail 'A true or false value is required.' 'invalid-params' }; $value = [bool]$raw }
     elseif ($rule.kind -eq 'enum') { $value = [int]$raw; if (-not ($rule.values -contains $value)) { Es-Fail 'Unsupported value.' 'invalid-params' } }
     else { $value = [int]$raw; if ($value -lt $rule.min -or $value -gt $rule.max) { Es-Fail 'Value out of range.' 'invalid-params' } }
     $managed = Es-PolicyManaged $rule.policyPath $rule.policyName $rule.mdm
-    if ($managed) { Es-Fail ('This setting is managed by ' + $managed + '. Change it there; a local change would be overridden.') 'policy-managed' }
+    if ($managed) { Es-Fail ('This setting is managed by ' + $managed + '. Change it there.') 'policy-managed' }
     $weakening = ($rule.tamper -and (($rule.kind -eq 'bool' -and $value -eq $true) -or ($name -eq 'MAPSReporting' -and $value -eq 0)))
-    if ($weakening -and [bool]$status.IsTamperProtected) { Es-Fail 'Tamper Protection is on. Windows discards changes that weaken this protection.' 'tamper-protected' }
+    if ($weakening -and [bool]$status.IsTamperProtected) { Es-Fail 'Tamper Protection is on and blocks this change.' 'tamper-protected' }
     $splat = @{}; $splat[$name] = $value
     Set-MpPreference @splat -ErrorAction Stop
     $effective = (Get-MpPreference).$name
     $applied = $(if ($rule.kind -eq 'bool') { [bool]$effective -eq $value } else { [int]$effective -eq $value })
-    if (-not $applied) { Es-Fail ('Windows did not apply the change (effective value: ' + [string]$effective + '). Tamper Protection or another management tool may own this setting.') 'not-applied' }
+    if (-not $applied) { Es-Fail ('Windows did not apply the change (current value: ' + [string]$effective + '). Tamper Protection or a management tool may control this setting.') 'not-applied' }
     return @{ ok = $true; name = $name; value = $value }
 }
 
@@ -113,8 +113,8 @@ function Es-DefenderExclusion {
     if ($action -notin @('add', 'remove') -or -not $kinds.ContainsKey($kind) -or -not $value -or $value.Length -gt 400) { Es-Fail 'Invalid exclusion request.' 'invalid-params' }
     $policyValues = Es-RegValues (Join-Path $script:EsDefenderPolicyBase ('Exclusions\' + $kinds[$kind][1]))
     $merge = ((Es-RegValue $script:EsDefenderPolicyBase 'DisableLocalAdminMerge') -eq 1)
-    if ($policyValues.Count -gt 0 -and $merge) { Es-Fail 'Exclusions of this type are managed by Group Policy and local exclusions are not merged.' 'policy-managed' }
-    if ($kinds[$kind][2] -and $null -ne (Es-RegValue $script:EsDefenderMdm $kinds[$kind][2]) -and $merge) { Es-Fail 'Exclusions of this type are managed by MDM and local exclusions are not merged.' 'policy-managed' }
+    if ($policyValues.Count -gt 0 -and $merge) { Es-Fail 'Exclusions of this type are managed by Group Policy.' 'policy-managed' }
+    if ($kinds[$kind][2] -and $null -ne (Es-RegValue $script:EsDefenderMdm $kinds[$kind][2]) -and $merge) { Es-Fail 'Exclusions of this type are managed by MDM.' 'policy-managed' }
     if ((Es-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows Defender\Features' 'TPExclusions') -eq 1 -and [bool]$status.IsTamperProtected) { Es-Fail 'Exclusions are protected by Tamper Protection on this device.' 'tamper-protected' }
     $splat = @{}; $splat[$kinds[$kind][0]] = $value
     if ($action -eq 'add') { Add-MpPreference @splat -ErrorAction Stop } else { Remove-MpPreference @splat -ErrorAction Stop }

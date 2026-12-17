@@ -4,19 +4,19 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![MeshCentral](https://img.shields.io/badge/MeshCentral-1.3.2%2B-0b6e99.svg)](https://github.com/Ylianst/MeshCentral)
 
-Endpoint Security is a free, open-source [MeshCentral](https://github.com/Ylianst/MeshCentral) plugin for managing the security posture of Windows devices through the MeshAgent you already run. It needs no additional agent and no cloud service.
+Endpoint Security is a free, open-source [MeshCentral](https://github.com/Ylianst/MeshCentral) plugin that manages BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall on Windows devices through the existing MeshAgent. No extra agent or cloud service is needed.
 
 ![Fleet dashboard](docs/screenshots/dashboard-dark.png)
 
 | Module | What you can do |
 |---|---|
-| **BitLocker** | Status, conversion progress, methods and key protectors. Enable, disable, suspend, resume, rotate recovery passwords, enable auto-unlock and back up to Active Directory. Activates volumes left "waiting for activation" by Windows automatic device encryption. Readiness checks for unattended devices. |
-| **Recovery key escrow** | Encrypted, audited server-side escrow. Keys stay available when devices are offline, lost or deleted. Historical keys are kept. Keys are verified end to end before any risky operation. |
-| **TPM and Secure Boot** | TPM presence, version, readiness and lockout. Secure Boot state and the 2023 Secure Boot certificate rollout. Safe TPM provisioning. |
-| **Microsoft Defender** | Protection status, signatures, threat history, scans, signature updates, preferences, exclusions and attack surface reduction rules. Respects Tamper Protection, third-party antivirus and Group Policy/MDM. |
-| **Windows Firewall** | Profiles and rules. Create, change and delete local rules with MeshAgent-lockout prevention and automatic rollback. |
+| **BitLocker** | Status, encryption progress, methods and key protectors. Enable, disable, suspend, resume, rotate recovery passwords, enable auto-unlock and back up to Active Directory. Activates drives that Windows device encryption left waiting for activation. |
+| **Recovery key escrow** | Encrypted server-side escrow. Keys stay available when devices are offline, lost or deleted, and old keys are kept. Keys are verified on the device before any change that could need them. |
+| **TPM and Secure Boot** | TPM presence, version, readiness and lockout. Secure Boot state and the 2023 certificate update. TPM initialization. |
+| **Microsoft Defender** | Protection status, signatures, threat history, scans, signature updates, settings, exclusions and attack surface reduction (ASR) rules. Works with Tamper Protection, third-party antivirus and Group Policy/MDM. |
+| **Windows Firewall** | Profiles and rules. Create, change and delete local rules. Changes that would disconnect MeshAgent are refused or rolled back automatically. |
 
-Around the modules: a fleet dashboard and a **Security** tab on every device, global and device-group policies with per-device exceptions, compliance evaluation, bulk operations, last-known state for offline devices plus a reconnect queue, optional automatic remediation (off by default), granular permissions, audit history, CSV reports, and backup and restore. The interface follows MeshCentral's classic and modern UI, in light and dark mode.
+Also included: a dashboard and a **Security** tab on every device, global and device group policies with per-device exceptions, compliance checks, bulk actions, last known state for offline devices with a queue for when they reconnect, optional automatic remediation (off by default), permissions, an audit log, CSV reports, and backup and restore. The interface matches MeshCentral's classic and modern UI in light and dark mode.
 
 <details>
 <summary><strong>More screenshots</strong></summary>
@@ -24,11 +24,11 @@ Around the modules: a fleet dashboard and a **Security** tab on every device, gl
 | | |
 |---|---|
 | ![Device overview](docs/screenshots/device-overview-dark.png) | ![BitLocker](docs/screenshots/device-bitlocker-dark.png) |
-| Device overview and compliance checks | BitLocker volumes, protectors and actions |
+| Device overview and compliance checks | BitLocker drives, protectors and actions |
 | ![Defender](docs/screenshots/device-defender-dark.png) | ![Firewall](docs/screenshots/device-firewall-dark.png) |
 | Defender status, settings and ASR rules | Firewall profiles and rules |
 | ![Recovery keys](docs/screenshots/recovery-keys-dark.png) | ![Policies](docs/screenshots/policies-dark.png) |
-| Recovery key escrow and history | Global and device-group policies |
+| Recovery key escrow and history | Global and device group policies |
 | ![Light mode](docs/screenshots/device-bitlocker-light.png) | ![Classic UI](docs/screenshots/classic-dark-device.png) |
 | Light mode | MeshCentral classic UI, night mode |
 
@@ -36,14 +36,14 @@ Around the modules: a fleet dashboard and a **Security** tab on every device, gl
 
 ## Requirements
 
-- **MeshCentral 1.3.2 or newer.** Releases are tested against the current MeshCentral release, 1.3.2.
+- **MeshCentral 1.3.2 or newer.** Releases are tested with MeshCentral 1.3.2.
 - Plugins enabled in MeshCentral's `config.json`:
 
   ```json
   "settings": { "plugins": { "enabled": true } }
   ```
 
-- **Managed devices:** Windows 10/11 Pro, Enterprise or Education, or Windows Server 2016 and newer, running the Windows MeshAgent as a service. On Windows Server, BitLocker management needs the BitLocker feature installed. Other platforms appear on the dashboard as unsupported.
+- **Managed devices:** Windows 10/11 Pro, Enterprise or Education, or Windows Server 2016 and newer, running the Windows MeshAgent as a service. Windows Server needs the BitLocker feature installed. Other platforms show as unsupported.
 
 ## Installation
 
@@ -54,14 +54,14 @@ Around the modules: a fleet dashboard and a **Security** tab on every device, gl
    ```
 
 2. Enable the plugin.
-3. **Restart MeshCentral.** MeshCentral adds plugin modules to agent cores only when it starts. After the restart, agents receive the updated core when they reconnect. Until then, device requests time out with a hint about the core update.
+3. **Restart MeshCentral.** MeshCentral adds plugin modules to the agent core only at startup. Agents get the new core when they reconnect; until then, device requests time out.
 4. Open **Security** in the main navigation, or the **Security** tab on a device.
 
-The first start creates the recovery key vault key file at `meshcentral-data/endpointsecurity/vault-keys.json`. **Back this file up now**, separately from the database. See [Recovery key escrow](#recovery-key-escrow).
+The first start creates the vault key file `meshcentral-data/endpointsecurity/vault-keys.json`. **Back it up**, separately from the database. See [Recovery key escrow](#recovery-key-escrow).
 
 ### Upgrading
 
-Use **Upgrade** next to the plugin under **My Server → Plugins**, then restart MeshCentral so agents receive the new agent module. All records, policies, settings and escrowed keys are kept. The download address stays the same for every release, because MeshCentral reuses the address recorded at installation when it upgrades.
+Select **Upgrade** next to the plugin under **My Server → Plugins**, then restart MeshCentral so agents get the new agent module. Records, policies, settings and escrowed keys are kept. The download URL is the same for every release because MeshCentral upgrades from the URL it was installed from.
 
 ### Manual installation
 
@@ -69,64 +69,66 @@ Download `release-assets/MeshCentral-EndpointSecurity.zip` and extract its `endp
 
 ### Removing
 
-Disabling or deleting the plugin keeps its database records and the vault key file, so a later reinstall finds every escrowed key again. Delete `meshcentral-data/endpointsecurity/` only if you are sure the escrowed keys are no longer needed.
+Disabling or deleting the plugin keeps its database records and the vault key file, so a reinstall finds all escrowed keys again. Delete `meshcentral-data/endpointsecurity/` only if the escrowed keys are no longer needed.
 
 ## Permissions
 
-Endpoint Security registers MeshCentral plugin permissions. Administrators can grant or deny them per user and user group, with device-group and device overrides, under **My Server → Plugins → Permissions**. MeshCentral's device-group rights are always checked as well.
+Permissions are set per user or user group, with device group and device overrides, under **My Server → Plugins → Permissions**. MeshCentral device group rights are always checked as well.
 
 | Permission | Default | Also requires |
 |---|---|---|
 | View security status | allowed | Visibility of the device |
 | Refresh security status | allowed | Visibility of the device |
 | Manage BitLocker / TPM / Defender / Firewall | denied | **Run commands** right on the device group |
-| View BitLocker recovery keys | denied | **Full rights** on the device group (the rule MeshCentral uses for its own key display) and a recorded reason |
-| Manage security policies | denied | Edit rights on the device group, or full server administrator for the global policy |
+| View BitLocker recovery keys | denied | **Full rights** on the device group (the rule MeshCentral uses for its own key display) |
+| Manage security policies | denied | Edit rights on the device group; full server administrator for the global policy |
 | Run bulk operations | denied | Per-device rights for every selected device |
-| View audit history | denied | Entries are filtered to devices the user can see |
+| View audit history | denied | Only entries for devices the user can see |
 | Backup and restore | denied | Full server administrator |
 
 Settings, vault rotation, backup and restore are limited to full server administrators.
 
+Every change is written to the plugin audit log and to the device's MeshCentral event log with the user, action, time, device and result. Audit logging is on by default and can be turned off in **Settings**. Turning it off or on is always logged.
+
 ## Recovery key escrow
 
-- Recovery passwords are encrypted with AES-256-GCM and bound to their record. They are stored in the MeshCentral database, and the key that decrypts them lives in a separate key file. A copy of the database alone does not reveal any keys.
-- A key is **escrow-verified** once it has been written, read back, decrypted and matched against what the device reported. It is **device-verified** once the device itself has confirmed that the protector with that ID has exactly that password.
-- Before enabling BitLocker, rotating a recovery password or changing the TPM, Endpoint Security escrows and device-verifies a recovery password for the affected volumes. If it cannot, nothing is changed.
-- Keys are never deleted by normal operation. Rotated or removed protectors stay in history, and devices deleted from MeshCentral keep their keys. Full administrators can reveal keys for devices whose device group was also deleted.
-- Help desk lookup: search **Recovery keys** by the 8-character key ID shown on the BitLocker recovery screen.
-- Every reveal requires a reason. The reason is written to the plugin audit log and the device's MeshCentral event log. Reveals are rate-limited to 30 per user per hour.
-- MeshCentral 1.3 itself sends recovery passwords to the server in plaintext as part of device information. Endpoint Security can import them, which helps with devices that never come online again, but it cannot change MeshCentral's own storage.
-- **Back up `vault-keys.json`.** Without it, escrowed keys cannot be decrypted. Settings → Backup can include it, wrapped with a passphrase (scrypt + AES-GCM). Set `ENDPOINTSECURITY_VAULT_KEYFILE` to keep the file elsewhere, for example on a mounted secret volume. In multi-server setups, every server must use the same key file.
+- Recovery passwords are encrypted with AES-256-GCM and stored in the MeshCentral database. The decryption key is in a separate key file, so a copy of the database alone does not expose any keys.
+- **Escrow verified:** the key was stored, read back, decrypted and matched what the device reported. **Device verified:** the device confirmed that the protector has that password.
+- Before enabling BitLocker, rotating a recovery password or initializing the TPM, a recovery password for each affected drive is escrowed and device verified. If that fails, nothing is changed.
+- Keys are never deleted. Rotated or removed protectors stay in the history, and devices deleted from MeshCentral keep their keys. Full administrators can reveal keys for devices whose device group was deleted.
+- Help desk lookup: search **Recovery keys** for the 8-character key ID shown on the BitLocker recovery screen.
+- Every reveal is audited (unless audit logging is turned off). Each user can reveal at most 30 keys per hour.
+- MeshCentral 1.3 itself collects recovery passwords in plain text as part of device information. The plugin imports them, which helps with devices that never come back online. It cannot change how MeshCentral stores them.
+- **Back up `vault-keys.json`.** Without it, escrowed keys cannot be decrypted. A backup from Settings can include it, encrypted with a passphrase (scrypt and AES-GCM). Set `ENDPOINTSECURITY_VAULT_KEYFILE` to store the file elsewhere. In multi-server setups, all servers must use the same key file.
 
 ## Safety model
 
-Every risky operation has guards on the server and again on the device:
+Risky operations are checked on the server and again on the device.
 
-- **BitLocker never makes an unattended device wait at boot.** The operating system volume is enabled only with TPM-only protection on a ready TPM, and the BitLocker hardware test is never skipped: encryption starts only after a restart proves that the TPM unlocks the volume without a person. Enabling is refused when Group Policy requires a startup PIN or key, when a PIN, password or startup-key protector exists, when the TPM is missing, not ready or has a restart pending, and when PowerShell runs in Constrained Language Mode. Data volumes are encrypted only after the OS volume is protected, so they can unlock automatically.
-- **Volumes waiting for activation** (encrypted by Windows automatic device encryption, but with no protector yet) are activated without re-encryption: a recovery password is escrowed and device-verified first, then the TPM protector is added and protection turned on.
-- **Firewall changes cannot lock out MeshAgent.** The device refuses outbound block rules that would match MeshAgent's connection to the server, refuses to block outbound traffic by default without an allow rule for MeshAgent (it can create one), and refuses to remove the rule MeshAgent depends on. It also refuses to change settings or rules that Group Policy or MDM own, and asks for confirmation before touching RDP, WinRM or SSH rules. Each change first exports the complete firewall policy and arms a SYSTEM scheduled task that restores it. The agent then opens a **new** connection to the server, because existing connections survive new rules. Only after that does the server commit the change and disarm the rollback. Without a commit within the window (default 180 seconds), the previous policy is restored automatically.
-- **Defender changes respect ownership.** Changes are refused when another antivirus is primary (passive or EDR block mode), for settings managed by Group Policy or MDM, and for protection-weakening changes that Tamper Protection would discard. Exclusions of whole drives are refused.
-- **Clearing the TPM is not offered.**
-- **Disabling BitLocker is never a bulk operation** and requires typing `DISABLE BITLOCKER`.
-- Automatic remediation must be enabled in Settings *and* opted into per policy and per action. Each action runs at most once a day per device.
+- **BitLocker:** the OS drive is encrypted only with TPM-only protection on a ready TPM, and the hardware test always runs, so encryption starts only after a restart that needs no PIN. Enabling is refused when Group Policy requires a startup PIN or key, when the drive has a PIN, password or startup key protector, when the TPM is missing, not ready or waiting for a restart, and when PowerShell is in Constrained Language Mode. Data drives are encrypted only after the OS drive is protected, so they can unlock automatically.
+- **Drives waiting for activation** are not re-encrypted. A recovery password is escrowed and device verified, then a TPM protector is added and protection is turned on.
+- **Firewall:** the device refuses block rules that match MeshAgent's connection to the server, outbound blocking without an allow rule for MeshAgent (the plugin can add one), and removal of the rule MeshAgent needs. Settings and rules owned by Group Policy or MDM are refused, and changes to RDP, WinRM or SSH rules need confirmation. Before each change, the device exports the firewall policy and schedules a SYSTEM task to restore it. The agent then opens a new connection to the server (existing connections survive new rules). If that connection does not succeed within the rollback timeout (180 seconds by default), the previous policy is restored.
+- **Defender:** changes are refused when another antivirus is primary (passive or EDR block mode), for settings managed by Group Policy or MDM, and when Tamper Protection would block them. Whole drives cannot be excluded.
+- **TPM:** clearing the TPM is not supported.
+- **Disabling BitLocker** is never a bulk action and requires typing `DISABLE BITLOCKER`.
+- **Automatic remediation** must be allowed in Settings and turned on per policy and per action. Each action runs at most once a day per device.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and the research behind it. [docs/OPERATIONS.md](docs/OPERATIONS.md) covers day-to-day use, recovery procedures and troubleshooting.
+[docs/OPERATIONS.md](docs/OPERATIONS.md) covers daily use, recovery and troubleshooting. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the design.
 
 ## Tested with
 
-Each release runs the automated test suite on Linux and Windows (see CI), and is exercised against a real MeshAgent before publication. Version 1.0.0 was verified with MeshCentral 1.3.2 and a Windows 11 Enterprise 24H2 device with TPM 2.0 and Secure Boot:
+Each release passes the automated tests on Linux and Windows (see CI) and is tested on a real MeshAgent. Version 1.0.0 was tested with MeshCentral 1.3.2 and Windows 11 Enterprise 24H2 with TPM 2.0 and Secure Boot:
 
-- activation of automatic device encryption, escrow and on-device verification, unattended restart, rotation with history, suspend and resume, decryption, and enabling with the hardware test followed by encryption;
-- Defender signature updates, scans, preferences, exclusions and ASR rules, with Tamper Protection on;
-- firewall rule and profile changes with lockout refusal, fresh-connection commit and scheduled rollback;
-- the offline queue, and the classic and modern MeshCentral UI in light and dark mode.
+- BitLocker: activation after device encryption, escrow and device verification, restart without a PIN, rotation, suspend and resume, decryption, and enabling with the hardware test.
+- Defender: signature updates, scans, settings, exclusions and ASR rules with Tamper Protection on.
+- Firewall: rule and profile changes, lockout refusal, connection test and scheduled rollback.
+- The offline queue, and the classic and modern UI in light and dark mode.
 
 Active Directory backup and Group Policy-managed settings are covered by automated tests only.
 
 ## Storage
 
-All data lives in the MeshCentral database and is accessed through MeshCentral's own database API, so the plugin runs on the backend MeshCentral is configured with. Releases are tested on NeDB. Records use the types `esstate`, `eskey`, `espolicy`, `esexception`, `esaudit`, `essettings` and `esqueue`, and are scoped by MeshCentral domain.
+All data is stored in the MeshCentral database through MeshCentral's database API, so the plugin uses whichever database MeshCentral is configured with. Releases are tested on NeDB. Records use the types `esstate`, `eskey`, `espolicy`, `esexception`, `esaudit`, `essettings` and `esqueue`, and are scoped by MeshCentral domain.
 
 ## Development
 
@@ -140,11 +142,11 @@ npm run package             # build the release ZIP (Windows PowerShell)
 
 The agent module is generated: edit `agent/endpointsecurity.template.js` and `agent/ps/*.ps1`, then run `npm run build`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules that keep agents safe and for the release procedure.
 
-Patch management and CVE scanning are not included. The operation catalog, the agent operation whitelist and the per-area snapshot model are designed so they can be added later as further areas.
+Patch management and CVE scanning are not included.
 
 ## Security
 
-Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

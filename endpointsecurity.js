@@ -81,7 +81,20 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         pluginHandler.endpointsecurity.installNavigation();
         try {
             var params = new URLSearchParams(window.location.search);
-            if (params.get('viewmode') === '43' && params.get('endpointsecurity') === '1') pluginHandler.endpointsecurity.openSecurity();
+            var lastPage43 = null;
+            try { lastPage43 = window.localStorage.getItem('meshcentral.page43plugin'); } catch (error) { /* Storage can be disabled. */ }
+            var otherMarker = function (mine) { return ['endpointsecurity', 'inventoryplugin', 'scripttaskplugin', 'inventorytab', 'inventoryasset'].some(function (name) { return name.indexOf(mine) !== 0 && params.has(name); }); };
+            if (params.get('viewmode') === '43' && (params.get('endpointsecurity') === '1' || (lastPage43 === 'endpointsecurity' && !otherMarker('endpointsecurity')))) pluginHandler.endpointsecurity.openSecurity();
+            // MeshCentral's sign-in redirect keeps viewmode=43 but drops each plugin's
+            // own URL parameter. The plugin that was open last reopens itself (see
+            // rememberPage43); the shared plugin page is never left empty.
+            if (params.get('viewmode') === '43') window.setTimeout(function () {
+                var frame = document.getElementById('p43iframe');
+                var current = -1;
+                try { current = xxcurrentView; } catch (error) { /* Host page state is best effort. */ }
+                if (current === 43 && frame && !frame.getAttribute('src') && typeof go === 'function') go(1);
+            }, 2500);
+
         } catch (error) { /* URL restoration is best effort. */ }
     };
 
@@ -118,11 +131,90 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         }
     };
 
+    // Security is shown in MeshCentral's plugin page (43). While it is open,
+    // the page looks like a top-level page: its own menu entry selected, no
+    // "My Server Plugins" header, back button or My Server sub-menu, and a
+    // heading styled like "My Devices". This is done with a class on <body>
+    // and one stylesheet, never by editing MeshCentral's elements, because
+    // other plugins on page 43 save and restore those elements' styles.
+    plugin.setPageChrome = function setPageChrome(enabled) {
+        var page = document.getElementById('p43');
+        if (!page || !document.body) return;
+        if (!document.getElementById('EndpointSecurityHostStyle')) {
+            var style = document.createElement('style');
+            style.id = 'EndpointSecurityHostStyle';
+            style.textContent = 'body.endpointsecurity-page #p43 > h1:not([id$="Title"]), body.endpointsecurity-page #p43BackButton, body.endpointsecurity-page #ServerSubMenuSpan { display: none !important; }' +
+                ' body:not(.endpointsecurity-page) #EndpointSecuritySubMenuSpan, body:not(.endpointsecurity-page) #p43EndpointSecurityTitle { display: none !important; } #EndpointSecuritySubMenuSpan td.topbar_td { padding-left: 8px; padding-right: 8px; }';
+            document.head.appendChild(style);
+        }
+        if (!document.getElementById('p43EndpointSecurityTitle')) {
+            var modern = Boolean(document.getElementById('theme-stylesheet'));
+            var title = document.createElement(modern ? 'div' : 'h1');
+            title.id = 'p43EndpointSecurityTitle';
+            if (modern) title.className = 'fs-4 fw-bold';
+            title.textContent = 'Security';
+            page.insertBefore(title, document.getElementById('p43iframe'));
+        }
+        document.body.classList.toggle('endpointsecurity-page', enabled === true);
+        if (!enabled) return;
+        var clearOthers = function () {
+            var names = ['MyDevices', 'MyAccount', 'MyEvents', 'MyFiles', 'MyUsers', 'MyServer', 'Inventory', 'ScriptTask'];
+            for (var j = 0; j < names.length; j++) {
+                var m = document.getElementById('MainMenu' + names[j]);
+                if (m) m.classList.remove('fullselect', 'semiselect', 'style3sel');
+                var l = document.getElementById('LeftMenu' + names[j]);
+                if (l) l.classList.remove('lbbuttonsel', 'lbbuttonsel2', 'active');
+            }
+        };
+        clearOthers();
+        // Other plugins update their own menu entries right after a page change.
+        setTimeout(clearOthers, 0);
+    };
+
+    // The Security page's sections (Devices, Recovery keys, ...) appear in a
+    // sub-menu row under the main menu, built like MeshCentral's own sub-menus.
+    // A click is passed to the page in the frame.
+    plugin.setSubMenu = function setSubMenu(tabs, active) {
+        var span = document.getElementById('EndpointSecuritySubMenuSpan');
+        var server = document.getElementById('ServerSubMenuSpan');
+        if (!span) {
+            if (!server || !server.parentNode) return false;
+            span = document.createElement('div');
+            span.id = 'EndpointSecuritySubMenuSpan';
+            span.innerHTML = '<table cellpadding="0" cellspacing="0" class="style1"><tr></tr></table>';
+            server.parentNode.insertBefore(span, server.nextSibling);
+        }
+        var row = span.querySelector('tr');
+        while (row.firstChild) row.removeChild(row.firstChild);
+        if (!tabs || !tabs.length) { span.style.display = 'none'; return true; }
+        tabs.forEach(function (tab) {
+            var cell = document.createElement('td');
+            cell.tabIndex = 0;
+            cell.className = 'topbar_td ' + (tab.id === active ? 'style3sel' : 'style3x');
+            cell.textContent = tab.label;
+            var select = function () {
+                var frame = document.getElementById('p43iframe');
+                try { frame.contentWindow.EndpointSecurityApp.selectTab(tab.id); } catch (error) { /* Frame not ready. */ }
+            };
+            cell.onmouseup = select;
+            cell.onkeypress = function (event) { if (event.key === 'Enter') select(); };
+            row.appendChild(cell);
+        });
+        var end = document.createElement('td');
+        end.className = 'topbar_td_end style3';
+        end.innerHTML = '&nbsp;';
+        row.appendChild(end);
+        span.style.display = '';
+        setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0);
+        return true;
+    };
+
     plugin.setSecuritySelected = function setSecuritySelected(enabled) {
         var top = document.getElementById('MainMenuEndpointSecurity');
-        if (top) { top.classList.toggle('style3sel', enabled === true); if (!enabled) top.classList.remove('fullselect', 'semiselect'); }
+        if (top) { top.classList.remove('style3sel', 'fullselect', 'semiselect'); if (enabled) top.classList.add('fullselect'); }
         var left = document.getElementById('LeftMenuEndpointSecurity');
-        if (left) { left.classList.toggle('active', enabled === true); left.classList.toggle('lbbuttonsel', enabled === true); }
+        if (left) { left.classList.remove('lbbuttonsel', 'lbbuttonsel2', 'active'); if (enabled) left.classList.add('lbbuttonsel2', 'active'); }
+        pluginHandler.endpointsecurity.setPageChrome(enabled === true);
         try {
             var url = new URL(window.location.href);
             if (enabled) { url.searchParams.set('viewmode', '43'); url.searchParams.set('endpointsecurity', '1'); }
@@ -142,6 +234,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
     plugin.openSecurity = function openSecurity() {
         if (typeof goPlugin !== 'function') return false;
         goPlugin('endpointsecurity', 'Security');
+        try { window.localStorage.setItem('meshcentral.page43plugin', 'endpointsecurity'); } catch (error) { /* Storage can be disabled. */ }
         pluginHandler.endpointsecurity.setSecuritySelected(true);
         setTimeout(pluginHandler.endpointsecurity.fitSecurityFrame, 0);
         if (!window.__endpointSecurityResize) {
@@ -201,6 +294,8 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
     plugin.exports = [
         'onWebUIStartupEnd',
         'installNavigation',
+        'setPageChrome',
+        'setSubMenu',
         'setSecuritySelected',
         'fitSecurityFrame',
         'openSecurity',

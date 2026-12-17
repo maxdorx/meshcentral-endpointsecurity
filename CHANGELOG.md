@@ -2,12 +2,24 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 - 2026-12-17
+
+- No reason fields anywhere: revealing a recovery key, adding an exception and confirming an operation no longer ask for one. The automatic audit log records who, what, when, device and outcome.
+- New setting **Audit logging**, on by default. Audit retention is now 1 to 365 days (default 365); lowering it deletes older entries immediately. Turning it off stops the plugin audit log and the mirrored device events; turning it off or on is always recorded.
+- Exempt checks show who added the exception and when it expires.
+- All interface text, error messages and documentation rewritten in plain, standard terms. BitLocker volumes are now called drives, as in Windows. Audit entries show operation names instead of identifiers.
+- Audit details are plain text ("Drive: C:, Scan: Quick scan") instead of raw parameters, also for older entries. A settings change lists only the settings that changed.
+- Follow MeshCentral's own look: the page uses MeshCentral's stylesheets, so headings, buttons, tables, dialogs and fonts match the classic or modern UI, the selected theme and night mode, including live theme changes.
+- Show a single **Security** heading in place of "My Server Plugins - Security", without the back button. The Security sections and device tabs appear in a MeshCentral sub-menu row; the Reload button is removed.
+- Reopen Security after sign-in when it was the last plugin page open, and open My Devices if the plugin page would otherwise be blank.
+- Recovery key status and source, TPM version and Secure Boot update flags use readable labels.
+
 ## 1.0.0 - 2026-12-16
 
 First release. Requires MeshCentral 1.3.2 or newer.
 
 - **BitLocker:** status, protectors and readiness. Enable (TPM-only, hardware test always on, preboot-policy and TPM guards), activation of volumes left waiting for activation by automatic device encryption, disable, suspend with a restart count, resume, recovery password rotation, data-volume auto-unlock, and Active Directory backup.
-- **Recovery key escrow:** AES-256-GCM vault with a key file outside the database. Read-back and on-device verification before risky operations. History kept across rotation and device deletion. Dedicated reveal permission, mandatory reason, rate limit and audit. Key ID search. Import of MeshCentral's own collected keys.
+- **Recovery key escrow:** AES-256-GCM vault with a key file outside the database. Read-back and on-device verification before risky operations. History kept across rotation and device deletion. Dedicated reveal permission, rate limit and audit. Key ID search. Import of MeshCentral's own collected keys.
 - **TPM and Secure Boot:** readiness, version and lockout. Secure Boot state and 2023 certificate rollout status. TPM preparation and auto-provisioning.
 - **Microsoft Defender:** status, signatures, threat history, scans, signature updates, preferences, exclusions and ASR rules, respecting passive mode, Tamper Protection and Group Policy/MDM ownership.
 - **Windows Firewall:** profiles and local rules, with MeshAgent-lockout detection, Group Policy awareness, fresh-connection confirmation and automatic rollback through a SYSTEM scheduled task.

@@ -280,7 +280,7 @@ function Es-FirewallApply {
     $token = [string](Es-Param 'token' '')
     $paths = Es-WorkPaths $token
     $seconds = [int](Es-Param 'rollbackSeconds' 180)
-    if ($seconds -lt 60 -or $seconds -gt 1800) { Es-Fail 'The rollback window must be between 60 and 1800 seconds.' 'invalid-params' }
+    if ($seconds -lt 60 -or $seconds -gt 1800) { Es-Fail 'The rollback timeout must be between 60 and 1800 seconds.' 'invalid-params' }
     $change = Es-Param 'change' $null
     if ($null -eq $change -or -not $change.kind) { Es-Fail 'No change was supplied.' 'invalid-params' }
     $agent = Es-AgentContext
@@ -315,7 +315,7 @@ function Es-FirewallApply {
                 $rules = Es-AllRules 'ActiveStore'
                 $missing = @($profiles | Where-Object { -not (Es-AgentCovered $rules $agent $_ $null) })
                 if ($missing.Count -gt 0) {
-                    if (-not [bool](Es-Param 'ensureAgentRule' $false)) { Es-Fail ('Blocking outbound traffic would disconnect MeshAgent on the ' + ($missing -join ', ') + ' profile(s). No enabled rule allows MeshAgent to reach the server. Allow Endpoint Security to create one, then retry.') 'agent-lockout' }
+                    if (-not [bool](Es-Param 'ensureAgentRule' $false)) { Es-Fail ('Blocking outbound traffic would disconnect MeshAgent on the ' + ($missing -join ', ') + ' profile(s). Select the option to add an allow rule for MeshAgent and try again.') 'agent-lockout' }
                     $prepared = @{ ensureAgentRule = $true }
                 }
             }
@@ -326,7 +326,7 @@ function Es-FirewallApply {
             $rule = Es-ProposedRule $change.rule $null
             if (-not $rule.DisplayName) { Es-Fail 'A rule name is required.' 'invalid-params' }
             if ([string]$rule.Action -eq 'Block' -and (Es-RuleTouchesAgent $rule $agent)) { Es-Fail 'This block rule would stop MeshAgent from reaching the MeshCentral server. Narrow the program, port or address.' 'agent-lockout' }
-            if ([string]$rule.Action -eq 'Block' -and (Es-IsRemoteAccessRule $rule) -and [string]$rule.Enabled -eq 'True' -and -not $ackRemote) { Es-Fail 'This rule blocks a remote administration port. Confirm remote access impact and retry.' 'remote-access' }
+            if ([string]$rule.Action -eq 'Block' -and (Es-IsRemoteAccessRule $rule) -and [string]$rule.Enabled -eq 'True' -and -not $ackRemote) { Es-Fail 'This rule blocks remote access (RDP, WinRM or SSH). Confirm and try again.' 'remote-access' }
             foreach ($p in @(Get-NetFirewallProfile -PolicyStore ActiveStore)) { if ([string]$p.AllowLocalFirewallRules -eq 'False' -and (Es-RuleHasProfile $rule ([string]$p.Name))) { $warnings += ('Group Policy ignores local rules on the ' + [string]$p.Name + ' profile; this rule will have no effect there.') } }
             $prepared = @{ rule = $rule }
         }
@@ -351,7 +351,7 @@ function Es-FirewallApply {
                 }
             }
             $touchesRemote = (Es-IsRemoteAccessRule $current) -and ($change.kind -eq 'deleteRule' -or [string]$proposed.Enabled -eq 'False' -or [string]$proposed.Action -eq 'Block')
-            if ($touchesRemote -and [string]$current.Action -eq 'Allow' -and -not $ackRemote) { Es-Fail 'This change affects a remote administration rule. Confirm remote access impact and retry.' 'remote-access' }
+            if ($touchesRemote -and [string]$current.Action -eq 'Allow' -and -not $ackRemote) { Es-Fail 'This change affects a remote access rule. Confirm and try again.' 'remote-access' }
             $prepared = @{ name = $name; rule = $proposed }
         }
         default { Es-Fail 'Unknown firewall change.' 'invalid-params' }
@@ -359,10 +359,10 @@ function Es-FirewallApply {
 
     # ---- Snapshot and dead-man rollback ----
     $export = Es-RunNative (Join-Path $env:windir 'System32\netsh.exe') @('advfirewall', 'export', $paths.file)
-    if ($export.exitCode -ne 0 -or -not (Test-Path -LiteralPath $paths.file)) { Es-Fail ('Could not snapshot the firewall policy: ' + $export.output) 'snapshot-failed' }
+    if ($export.exitCode -ne 0 -or -not (Test-Path -LiteralPath $paths.file)) { Es-Fail ('Could not back up the firewall policy: ' + $export.output) 'snapshot-failed' }
     try { Es-RegisterRollback $paths $seconds } catch {
         Remove-Item -LiteralPath $paths.file -Force -ErrorAction SilentlyContinue
-        Es-Fail ('Could not schedule the automatic rollback, so nothing was changed: ' + $_.Exception.Message) 'snapshot-failed'
+        Es-Fail ('Could not schedule the rollback task. Nothing was changed: ' + $_.Exception.Message) 'snapshot-failed'
     }
 
     # ---- Apply ----
@@ -392,7 +392,7 @@ function Es-FirewallApply {
         $message = Es-Str $_.Exception.Message 400
         $restored = Es-ImportSnapshot $paths
         Es-ClearRollback $paths
-        Es-Fail ('The change failed and the previous firewall policy was ' + $(if ($restored) { 'restored' } else { 'NOT restored; check the device' }) + ': ' + $message) 'apply-failed'
+        Es-Fail ('The change failed and the previous firewall policy was ' + $(if ($restored) { 'restored' } else { 'not restored. Check the device' }) + ': ' + $message) 'apply-failed'
     }
     return @{ ok = $true; token = $token; pending = $true; rollbackSeconds = $seconds; ruleName = $prepared.name; warnings = $warnings }
 }

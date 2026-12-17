@@ -190,25 +190,32 @@ test('release ZIP has the layout MeshCentral installs and current file contents'
     assert.equal(names.some((n) => /test\/|agent\/ps|\.git/.test(n)), false, 'no development files');
 });
 
-test('theme sync rejects parent text colors that are unreadable on the background', () => {
-    // The classic UI's night mode paints a black background but keeps black body text.
+test('the interface uses MeshCentral classes: Bootstrap in the modern UI, style.css in the classic UI', () => {
     const view = fs.readFileSync(path.join(__dirname, '..', 'views', 'endpointsecurity.handlebars'), 'utf8');
-    const grab = (name) => {
-        const start = view.indexOf(`function ${name}(`);
-        assert.ok(start >= 0, `${name} exists in the view`);
-        let depth = 0;
-        for (let i = view.indexOf('{', start); i < view.length; i++) {
-            if (view[i] === '{') depth++;
-            else if (view[i] === '}' && --depth === 0) return view.slice(start, i + 1);
-        }
-        throw new Error(`unterminated ${name}`);
-    };
-    const lib = new Function(`${grab('parseColor')}\n${grab('luminance')}\n${grab('contrast')}\nreturn { parseColor, contrast };`)();
-    const black = lib.parseColor('rgb(0, 0, 0)');
-    assert.deepEqual(lib.parseColor('#fff'), [255, 255, 255, 1]);
-    assert.deepEqual(lib.parseColor('rgba(33, 37, 41, 0.75)'), [33, 37, 41, 0.75]);
-    assert.equal(lib.parseColor('transparent'), null);
-    assert.ok(lib.contrast(lib.parseColor('rgb(0, 0, 0)'), black) < 7, 'black text on black is rejected');
-    assert.ok(lib.contrast(lib.parseColor('#e8e8e8'), black) >= 7, 'the built-in dark-mode text passes');
-    assert.ok(lib.contrast(lib.parseColor('#171717'), lib.parseColor('#ffffff')) >= 7, 'the built-in light-mode text passes');
+    const start = view.indexOf('function nativeClass(');
+    assert.ok(start >= 0, 'nativeClass exists in the view');
+    let depth = 0, end = -1;
+    for (let i = view.indexOf('{', start); i < view.length; i++) {
+        if (view[i] === '{') depth++;
+        else if (view[i] === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    const nativeClass = new Function(`${view.slice(start, end)}\nreturn nativeClass;`)();
+    const m = (v, tag, type) => nativeClass(v, tag || 'div', type, 'modern');
+    const c = (v, tag, type) => nativeClass(v, tag || 'div', type, 'classic');
+    assert.match(m('es-btn primary', 'button'), /\bbtn btn-sm btn-primary\b/);
+    assert.match(m('es-btn danger', 'button'), /\bbtn-danger\b/);
+    assert.match(m('es-table', 'table'), /\btable table-sm table-hover\b/);
+    assert.match(m('es-select', 'select'), /\bform-select\b/);
+    assert.match(m('es-badge ok', 'span'), /\bbadge text-bg-success\b/);
+    assert.match(m('es-note warn'), /\balert\b.*\balert-warning\b/);
+    assert.match(m('es-tabs', 'nav'), /\bnav nav-tabs\b/);
+    assert.match(m('', 'input', 'checkbox'), /form-check-input/);
+    assert.match(m('es-btn', 'button'), /\bes-btn\b/, 'layout class is kept');
+    assert.equal(c('es-btn primary', 'button'), '', 'classic buttons are plain browser buttons');
+    assert.match(c('es-tabs', 'nav'), /\bdtab\b/);
+    assert.match(c('es-note bad'), /\bwarningbox\b/);
+    assert.match(c('', 'th'), /\bstyle3x\b/);
+    assert.match(c('', 'h2'), /\bareaHead\b/);
+    const layout = view.slice(view.indexOf('<style id="esLayout">'), view.indexOf('</style>'));
+    assert.doesNotMatch(layout, /--es-|#[0-9a-f]{6}\b(?![^{]*es-classic)|font-family:\s*var|border-radius/i, 'no plugin palette, fonts or rounded boxes of its own');
 });
