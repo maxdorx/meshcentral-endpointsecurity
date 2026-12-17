@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.1 - 2026-12-17
+
+- Filter the device list by agent state (online or offline). The filter combines with the summary cards and the device group, and selecting all picks only the listed devices.
+- Make MeshCentral's Plugin Permissions dialog (My Server > Plugins) readable in night mode. MeshCentral 1.3.2 draws it with fixed light colours; the plugin maps them to the theme's colours.
+
 ## 1.1.0 - 2026-12-17
 
 - No reason fields anywhere: revealing a recovery key, adding an exception and confirming an operation no longer ask for one. The automatic audit log records who, what, when, device and outcome.

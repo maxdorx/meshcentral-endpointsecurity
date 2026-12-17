@@ -103,7 +103,7 @@ html.es-classic .es-progress { display: none; }
 var boot = window.ES_BOOT || {};
 var S = {
     info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {},
-    filter: { mesh: '', search: '', status: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
+    filter: { mesh: '', search: '', status: '', agent: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
 };
 // 'modern' (default3, Bootstrap) or 'classic' (default, style.css), from the page around this frame.
 var UI = 'classic';
@@ -403,6 +403,8 @@ function loadDashboard(body) {
 
 function rowMatches(r) {
     var f = S.filter;
+    if (f.agent === 'online' && !r.online) return false;
+    if (f.agent === 'offline' && r.online) return false;
     if (f.search && (r.name + ' ' + r.meshName + ' ' + (r.osdesc || '')).toLowerCase().indexOf(f.search.toLowerCase()) < 0) return false;
     if (f.status === 'stale') return r.stale || !r.collectedAt;
     if (f.status === 'offline') return !r.online;
@@ -468,10 +470,13 @@ function renderDevices(body) {
         h('option', { value: '', text: 'All device groups' }), data.meshes.map(function (m) { return h('option', { value: m.id, text: m.name }); }));
     mesh.value = S.filter.mesh;
     var search = h('input', { class: 'es-input', type: 'search', placeholder: 'Search devices', value: S.filter.search, oninput: function () { S.filter.search = search.value; renderTable(); } });
+    var agent = h('select', { class: 'es-select', 'aria-label': 'Agent status', onchange: function () { S.filter.agent = agent.value; renderTable(); } },
+        h('option', { value: '', text: 'All agent states' }), h('option', { value: 'online', text: 'Online' }), h('option', { value: 'offline', text: 'Offline' }));
+    agent.value = S.filter.agent;
     var visible = function () { return rows.filter(rowMatches); };
     var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
     var bulkSelect = h('select', { class: 'es-select', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
-    var toolbar = h('div', { class: 'es-toolbar' }, mesh, search, h('span', { class: 'es-spacer' }),
+    var toolbar = h('div', { class: 'es-toolbar' }, mesh, agent, search, h('span', { class: 'es-spacer' }),
         can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
         h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }));
     body.appendChild(toolbar);
