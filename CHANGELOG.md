@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.6 - 2026-12-17
+
+- A TPM waiting for a restart now blocks Enable BitLocker in the page, with the reason, as it already did on the device. Such devices are no longer listed under "Off, ready to enable" or "TPM 2.0, ready", have their own TPM filter option **Restart pending**, and show "restart pending" on the TPM badge.
+
 ## 1.1.5 - 2026-12-17
 
 - Live updates: an open Security page shows **Refreshing…** while a device is being collected and updates itself when it finishes (at most every 15 seconds, only while the page is visible). The server sends only the device ID to open pages; no events are logged.

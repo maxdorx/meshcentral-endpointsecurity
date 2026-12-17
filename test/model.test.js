@@ -201,3 +201,20 @@ test('BitLocker set up with the hardware test reads as restart required, and a f
     Object.assign(plain.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, keyProtectors: [] });
     assert.equal(normalize.normalizeCollect(plain).bitlocker.volumes[0].state, 'Unprotected');
 });
+
+test('a TPM waiting for a restart is not "ready to enable" and has its own filter', () => {
+    const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'views', 'endpointsecurity.handlebars'), 'utf8');
+    const start = view.indexOf('var DEVICE_FILTERS'), end = view.indexOf('function cell(text, cls)');
+    const { deviceFilterMatches } = new Function(view.slice(start, end) + '; return { deviceFilterMatches: deviceFilterMatches };')();
+    const row = (pending) => {
+        const raw = snapshot();
+        Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, keyProtectors: [] });
+        raw.tpm.restartPending = pending;
+        return { summary: normalize.summarize(normalize.normalizeCollect(raw)), keys: 0 };
+    };
+    assert.equal(row(false).summary.tpm.restartPending, false);
+    assert.equal(deviceFilterMatches(row(false), 'bitlocker', 'ready'), true);
+    assert.equal(deviceFilterMatches(row(true), 'bitlocker', 'ready'), false, 'enabling would be refused');
+    assert.equal(deviceFilterMatches(row(true), 'tpm', 'restart'), true);
+    assert.equal(deviceFilterMatches(row(true), 'tpm', 'ready2'), false);
+});

@@ -454,7 +454,7 @@ function rowMatches(r) {
 var DEVICE_FILTERS = [
     ['agent', 'All agent states', [['online', 'Online'], ['offline', 'Offline']]],
     ['bitlocker', 'BitLocker: all', [['protected', 'Protected'], ['encrypting', 'Encrypting or decrypting'], ['restart', 'Restart required'], ['hwfailed', 'Hardware test failed'], ['suspended', 'Suspended'], ['waiting', 'Waiting for activation'], ['off', 'Off'], ['ready', 'Off, ready to enable'], ['unavailable', 'Not available']]],
-    ['tpm', 'TPM: all', [['ready2', 'TPM 2.0, ready'], ['notready', 'Present, not ready'], ['v12', 'TPM 1.2'], ['none', 'No TPM']]],
+    ['tpm', 'TPM: all', [['ready2', 'TPM 2.0, ready'], ['restart', 'Restart pending'], ['notready', 'Present, not ready'], ['v12', 'TPM 1.2'], ['none', 'No TPM']]],
     ['secureboot', 'Secure Boot: all', [['on', 'On'], ['offuefi', 'Off (UEFI, firmware setting)'], ['legacy', 'Legacy BIOS']]],
     ['defender', 'Defender: all', [['on', 'Real-time on'], ['realtimeoff', 'Real-time off'], ['otherav', 'Passive or other antivirus'], ['threats', 'Active threats'], ['oldsig', 'Signatures older than 7 days'], ['unavailable', 'Not available']]],
     ['firewall', 'Firewall: all', [['allon', 'All profiles on'], ['someoff', 'One or more profiles off'], ['unavailable', 'Not available']]],
@@ -467,6 +467,7 @@ function deviceFilterMatches(r, name, value) {
     if (!s) return false;
     var os = s.bitlocker.os, st = os ? os.state : null, t = s.tpm, b = s.secureBoot, d = s.defender, fw = s.firewall;
     var tpm2Ready = t.present === true && t.ready === true && String(t.version || '').charAt(0) === '2';
+    var tpmUsable = tpm2Ready && !t.restartPending;
     var normalMode = !d.mode || d.mode === 'Normal';
     switch (name + ':' + value) {
         case 'bitlocker:protected': return st === 'Protected';
@@ -476,9 +477,10 @@ function deviceFilterMatches(r, name, value) {
         case 'bitlocker:suspended': return st === 'Suspended';
         case 'bitlocker:waiting': return st === 'WaitingForActivation';
         case 'bitlocker:off': return s.bitlocker.available && st === 'Unprotected';
-        case 'bitlocker:ready': return s.bitlocker.available && st === 'Unprotected' && tpm2Ready && !s.bitlocker.prebootRequired;
+        case 'bitlocker:ready': return s.bitlocker.available && st === 'Unprotected' && tpmUsable && !s.bitlocker.prebootRequired;
         case 'bitlocker:unavailable': return !s.bitlocker.available;
-        case 'tpm:ready2': return tpm2Ready;
+        case 'tpm:ready2': return tpmUsable;
+        case 'tpm:restart': return t.present === true && t.restartPending === true;
         case 'tpm:notready': return t.present === true && t.ready === false;
         case 'tpm:v12': return t.present === true && String(t.version || '').charAt(0) === '1';
         case 'tpm:none': return t.present === false;
@@ -513,8 +515,8 @@ function areaBadge(r, area) {
     }
     if (area === 'tpm') {
         var t = s.tpm, b = s.secureBoot;
-        var label = (t.present ? 'TPM ' + (t.version || '?') : t.present === false ? 'No TPM' : 'TPM ?') + ' · SB ' + (b.enabled ? 'on' : b.enabled === false ? 'off' : '?');
-        return badge(t.present && t.ready && b.enabled ? 'ok' : (t.present === null ? 'warn' : 'bad'), label);
+        var label = (t.present ? 'TPM ' + (t.version || '?') : t.present === false ? 'No TPM' : 'TPM ?') + (t.restartPending ? ' · restart pending' : '') + ' · SB ' + (b.enabled ? 'on' : b.enabled === false ? 'off' : '?');
+        return badge(t.present && t.ready && b.enabled && !t.restartPending ? 'ok' : (t.present === null || (t.restartPending && b.enabled) ? 'warn' : 'bad'), label);
     }
     if (area === 'defender') {
         var d = s.defender;
@@ -767,6 +769,7 @@ function readiness(snap, v) {
     if (v.volumeType === 'OperatingSystem') {
         var t = snap.tpm || {};
         if (t.present !== true) problems.push('No usable TPM.'); else if (t.ready !== true) problems.push('TPM not ready.');
+        if (t.restartPending) problems.push('The TPM has a pending restart. Restart the device, refresh, then enable.');
         if (bl.policy && bl.policy.prebootAuthRequired) problems.push('Group Policy requires a startup PIN or key.');
         if (v.hasPrebootProtector) problems.push('The drive has a PIN, password or startup key protector.');
     } else {
