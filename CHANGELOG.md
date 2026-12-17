@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.5 - 2026-12-17
+
+- Live updates: an open Security page shows **Refreshing…** while a device is being collected and updates itself when it finishes (at most every 15 seconds, only while the page is visible). The server sends only the device ID to open pages; no events are logged.
+- Devices in **Restart required**, **Encrypting** or **Decrypting** are refreshed every 15 minutes while online (at most 20 per 5-minute sweep, through the same concurrency limit), so a restart or the end of encryption shows up without a manual refresh. Other devices keep the normal interval.
+- A device is never queued for a scheduled refresh twice.
+- Drive states and summaries are recomputed from stored data when read, and stored results are re-evaluated once at startup, so an upgrade applies immediately to data collected earlier.
+
 ## 1.1.4 - 2026-12-17
 
 - A drive where BitLocker is set up and waiting for the hardware-test restart now shows **Restart required** instead of Unprotected, with an explanation on the BitLocker tab. A failed hardware test shows **Hardware test failed** with the Windows error code, and Enable BitLocker is offered again. Both are BitLocker filter options. The agent module now reports the hardware-test status; data collected earlier is recognized by its TPM protector.

@@ -462,3 +462,57 @@ test('plugin records survive MeshCentral startup cleanup and device-group deleti
     assert.equal(key.meshid, MESH);
     assert.equal((await h.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: key.id })).password, VALID_PASSWORDS[1]);
 });
+
+test('drive states are recomputed from stored data, so records collected by an older version show the current state', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice());
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    const doc = Array.from(h.db.docs.values()).find((d) => d.type === 'esstate');
+    const os = doc.snapshot.bitlocker.volumes.find((v) => v.volumeType === 'OperatingSystem');
+    // As stored by 1.1.3: BitLocker set up and waiting for the restart, read as "Unprotected".
+    Object.assign(os, { conversion: 'FullyDecrypted', protection: 'Off', percentage: 0, state: 'Unprotected', protectors: [{ id: '{A}', type: 'RecoveryPassword' }, { id: '{B}', type: 'Tpm' }] });
+    delete os.hardwareTest;
+    doc.summary.bitlocker.os.state = 'Unprotected';
+    const dashboard = await h.call(siteAdmin, { pluginaction: 'dashboard' });
+    assert.equal(dashboard.rows.find((r) => r.nodeid === NODE).summary.bitlocker.os.state, 'RestartRequired');
+    const detail = await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE });
+    assert.equal(detail.state.snapshot.bitlocker.volumes.find((v) => v.volumeType === 'OperatingSystem').state, 'RestartRequired');
+});
+
+function pendingRestartSnapshot() {
+    const raw = snapshot();
+    Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, hardwareTestStatus: 2, hardwareTestError: 0,
+        keyProtectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 1 }] });
+    return raw;
+}
+
+test('devices in a changing BitLocker state refresh every 15 minutes, capped per sweep; other devices keep the normal interval', async () => {
+    const h = await setup();
+    const changing = [], steady = [];
+    for (let i = 0; i < 25; i++) { const id = `node//t${i}`; const d = createDevice({ snapshot: pendingRestartSnapshot() }); h.addNode(id, MESH, d); changing.push(d); }
+    const steadyDevice = createDevice(); h.addNode('node//s1', MESH, steadyDevice); steady.push(steadyDevice);
+    await h.service.tick({ force: true });                 // first collection of everything
+    await new Promise((r) => setTimeout(r, 400));
+    const age = Date.now() - 20 * 60000;                    // collected 20 minutes ago
+    for (const doc of h.db.docs.values()) if (doc.type === 'esstate') { doc.collectedAt = age; doc.lastAttemptAt = age; }
+    const before = (d) => d.calls.length;
+    const counts = changing.map(before), steadyCount = before(steadyDevice);
+    await h.service.tick({ force: true });
+    await new Promise((r) => setTimeout(r, 400));
+    const refreshed = changing.filter((d, i) => d.calls.length > counts[i]).length;
+    assert.equal(refreshed, 20, 'at most 20 devices in transition per sweep');
+    assert.equal(steadyDevice.calls.length, steadyCount, 'a device in a steady state waits for the normal interval');
+});
+
+test('open pages are told when a device collection starts and finishes', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice());
+    const pushed = [];
+    const session = { user: siteAdmin, domain: { id: '' }, ws: { readyState: 1, send() {} } };
+    await h.service.handleBrowser({ pluginaction: 'watch' }, session, (event) => pushed.push(event));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    assert.deepEqual(pushed.filter((e) => e.event === 'deviceState').map((e) => `${e.nodeid}:${e.phase}`), [`${NODE}:start`, `${NODE}:end`]);
+    session.ws.readyState = 3;                              // page closed
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    assert.equal(pushed.filter((e) => e.event === 'deviceState').length, 2, 'closed pages are dropped');
+});

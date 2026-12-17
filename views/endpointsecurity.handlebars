@@ -242,6 +242,7 @@ function request(action, payload, options) {
 }
 function receive(message) {
     if (message && message.event === 'bulkProgress') { onBulkProgress(message.data); return false; }
+    if (message && message.event === 'deviceState') { onDeviceState(message.data || {}); return false; }
     if (!message || !message.requestId || !S.pending[message.requestId]) return false;
     var p = S.pending[message.requestId];
     delete S.pending[message.requestId];
@@ -250,6 +251,36 @@ function receive(message) {
     else { var e = new Error(message.error || 'The request failed.'); e.code = message.code; p.reject(e); }
     return true;
 }
+// ---------- live updates ----------
+// The server sends only "collection started/finished for node X" to open pages.
+// The list reloads quietly, at most every 15 seconds and only while visible.
+var LIVE = { timer: null, deviceTimer: null, last: 0 };
+S.refreshing = {};
+function currentNodeId() { return S.device ? ((S.device.device && S.device.device.nodeid) || (S.device.state && S.device.state.nodeid)) : null; }
+function onDeviceState(m) {
+    if (!m.nodeid) return;
+    if (m.phase === 'start') S.refreshing[m.nodeid] = true; else delete S.refreshing[m.nodeid];
+    var row = document.querySelector('tr[data-nodeid="' + String(m.nodeid).replace(/["\\]/g, '') + '"] td.es-collected');
+    if (row) row.textContent = m.phase === 'start' ? 'Refreshing…' : row.getAttribute('data-ago');
+    if (m.phase !== 'end' || document.visibilityState !== 'visible') return;
+    if (S.device) {
+        if (currentNodeId() !== m.nodeid) return;
+        clearTimeout(LIVE.deviceTimer);
+        LIVE.deviceTimer = setTimeout(function () {
+            request('device', { nodeid: m.nodeid }, { quiet: true }).then(function (d) { if (currentNodeId() === m.nodeid) { S.device = d; renderDevice(); } }).catch(function () {});
+        }, 1500);
+        return;
+    }
+    if (S.tab !== 'devices' || !S.dashBody || LIVE.timer) return;
+    LIVE.timer = setTimeout(function () {
+        LIVE.timer = null; LIVE.last = Date.now();
+        if (S.device || S.tab !== 'devices') return;
+        request('dashboard', { meshid: S.filter.mesh || undefined }, { quiet: true }).then(function (data) { if (!S.device && S.tab === 'devices') { S.dashboard = data; renderDevices(S.dashBody); } }).catch(function () {});
+    }, Math.max(2000, 15000 - (Date.now() - LIVE.last)));
+}
+function watchLive() { if (document.visibilityState === 'visible') request('watch', {}, { quiet: true }).catch(function () {}); }
+setInterval(watchLive, 5 * 60000);
+document.addEventListener('visibilitychange', watchLive);
 window.EndpointSecurityApp = { receive: receive, selectTab: function (id) { if (tabSelect) tabSelect(id); } };
 function fail(error) { toast(error && error.message ? error.message : String(error), true); }
 
@@ -500,6 +531,7 @@ function areaBadge(r, area) {
 }
 
 function renderDevices(body) {
+    S.dashBody = body;
     var data = S.dashboard;
     clear(body);
     if (data.vault.state !== 'open') body.appendChild(h('div', { class: 'es-note bad', text: 'Recovery key vault: ' + data.vault.state + '. Key escrow and operations that need it are unavailable. See Settings.' }));
@@ -562,7 +594,7 @@ function renderDevices(body) {
             h('thead', null, h('tr', null, can('can_bulk') ? h('th', null, allBox) : null, ['Device', 'Online', 'Compliance', 'BitLocker', 'TPM / Secure Boot', 'Defender', 'Firewall', 'Keys', 'Last collected'].map(function (t) { return h('th', { text: t }); }))),
             h('tbody', null, list.map(function (r) {
                 var box = h('input', { type: 'checkbox', 'aria-label': 'Select ' + r.name, checked: S.selected[r.nodeid], disabled: r.removed, onclick: function (e) { e.stopPropagation(); }, onchange: function () { S.selected[r.nodeid] = box.checked; } });
-                return h('tr', { class: 'clickable', tabindex: 0, onclick: function () { openDevice(r.nodeid); }, onkeydown: function (e) { if (e.key === 'Enter') openDevice(r.nodeid); } },
+                return h('tr', { class: 'clickable', 'data-nodeid': r.nodeid, tabindex: 0, onclick: function () { openDevice(r.nodeid); }, onkeydown: function (e) { if (e.key === 'Enter') openDevice(r.nodeid); } },
                     can('can_bulk') ? h('td', null, box) : null,
                     h('td', null, h('div', { style: 'font-weight:bold', text: r.name || r.nodeid }), h('div', { class: 'es-muted', style: 'font-size:.88em', text: r.meshName })),
                     h('td', null, r.removed ? badge('none', 'Removed') : badge(r.online ? 'ok' : 'none', r.online ? 'Online' : 'Offline')),
@@ -572,7 +604,7 @@ function renderDevices(body) {
                     h('td', null, r.platform === 'windows' ? areaBadge(r, 'defender') : '—'),
                     h('td', null, r.platform === 'windows' ? areaBadge(r, 'firewall') : '—'),
                     cell(r.keys ? String(r.keys) : '—'),
-                    h('td', { title: fmtDate(r.collectedAt), class: r.stale ? 'es-muted' : null, text: ago(r.collectedAt) }));
+                    h('td', { title: fmtDate(r.collectedAt), class: 'es-collected' + (r.stale ? ' es-muted' : ''), 'data-ago': ago(r.collectedAt), text: S.refreshing[r.nodeid] ? 'Refreshing…' : ago(r.collectedAt) }));
             })));
         clear(wrap).appendChild(list.length ? table : h('div', { class: 'es-empty', text: rows.length ? 'No devices match the filter.' : 'No devices.' }));
     }
@@ -1228,6 +1260,7 @@ function start() {
     } catch (error) { /* Cross-frame access is best effort. */ }
     request('bootstrap', {}, { busy: 'Loading…' }).then(function (info) {
         S.info = info; S.perms = info.permissions || [];
+        watchLive();
         if (boot.mode === 'device' && boot.nodeid) { $('esTabs').innerHTML = ''; openDevice(boot.nodeid); }
         else showDashboard('devices');
     }).catch(function (error) {
