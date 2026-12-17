@@ -218,3 +218,30 @@ test('a TPM waiting for a restart is not "ready to enable" and has its own filte
     assert.equal(deviceFilterMatches(row(true), 'tpm', 'restart'), true);
     assert.equal(deviceFilterMatches(row(true), 'tpm', 'ready2'), false);
 });
+
+test('a pending TPM clear is reported with whether the user must press a key', () => {
+    const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'views', 'endpointsecurity.handlebars'), 'utf8');
+    const start = view.indexOf('var DEVICE_FILTERS'), end = view.indexOf('function cell(text, cls)');
+    const { deviceFilterMatches } = new Function(view.slice(start, end) + '; return { deviceFilterMatches: deviceFilterMatches };')();
+    const row = (ppi) => {
+        const raw = snapshot();
+        Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, keyProtectors: [] });
+        raw.tpm.restartPending = Boolean(ppi && ppi.request);
+        if (ppi) raw.tpm.ppi = ppi;
+        return { summary: normalize.summarize(normalize.normalizeCollect(raw)), keys: 0 };
+    };
+    assert.equal(row({ request: 0, transition: 2 }).summary.tpm.pending, null);
+    assert.equal(row(null).summary.tpm.pending, null, 'older agents report nothing');
+    const key = row({ request: 5, transition: 2, confirmation: 3 });
+    assert.deepEqual(key.summary.tpm.pending, { op: 'clear', code: 5, keyPress: true, confirmation: 3, transition: 2 });
+    assert.equal(deviceFilterMatches(key, 'tpm', 'clearkey'), true);
+    assert.equal(deviceFilterMatches(key, 'tpm', 'clearsilent'), false);
+    assert.equal(deviceFilterMatches(key, 'bitlocker', 'ready'), false);
+    const silent = row({ request: 5, transition: 2, confirmation: 4 });
+    assert.equal(silent.summary.tpm.pending.keyPress, false);
+    assert.equal(deviceFilterMatches(silent, 'tpm', 'clearsilent'), true);
+    const enable = row({ request: 6, transition: 2, confirmation: 4 });
+    assert.equal(enable.summary.tpm.pending.op, 'enable');
+    assert.equal(deviceFilterMatches(enable, 'tpm', 'otherpending'), true);
+    assert.equal(deviceFilterMatches(enable, 'tpm', 'clearkey'), false);
+});

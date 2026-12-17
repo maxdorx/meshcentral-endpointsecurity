@@ -220,6 +220,15 @@ function Es-Tpm {
     $result.manufacturerIdTxt = Es-Str $wmi.ManufacturerIdTxt 20
     $result.manufacturerVersion = Es-Str $wmi.ManufacturerVersion 60
     $result.physicalPresenceVersion = Es-Str $wmi.PhysicalPresenceVersionInfo 20
+    # Read-only: the operation queued for the firmware at the next restart (physical presence interface).
+    try {
+        $ppi = @{ request = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceRequest -ErrorAction Stop).Request }
+        try { $ppi.transition = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceTransition -ErrorAction Stop).Transition } catch { }
+        if ($ppi.request -gt 0) {
+            try { $ppi.confirmation = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceConfirmationStatus -Arguments @{ Operation = [uint32]$ppi.request } -ErrorAction Stop).ConfirmationStatus } catch { }
+        }
+        $result.ppi = $ppi
+    } catch { }
     try {
         $t = Get-Tpm -ErrorAction Stop
         $result.ready = [bool]$t.TpmReady

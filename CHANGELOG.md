@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.7 - 2026-12-17
+
+- The agent module reads the TPM operation that Windows has queued for the firmware (physical presence request), read-only. A device with a pending **TPM clear** shows a note on its page: when it happens, whether the user will be asked to press a key, what clearing erases, and the options (clear with the user present, leave it, update firmware). The TPM tab shows the request, and the TPM badge says "clear pending (key press)".
+- New TPM filter options: **Clear pending, user key press**, **Clear pending, no key press** and **Other firmware request pending**.
+- Enable BitLocker gives the pending clear as the reason it is blocked.
+- Classic UI, dark theme: warning notes had light text on MeshCentral's salmon warning box and were unreadable; their text is now dark.
+
 ## 1.1.6 - 2026-12-17
 
 - A TPM waiting for a restart now blocks Enable BitLocker in the page, with the reason, as it already did on the device. Such devices are no longer listed under "Off, ready to enable" or "TPM 2.0, ready", have their own TPM filter option **Restart pending**, and show "restart pending" on the TPM badge.
