@@ -29,6 +29,8 @@ Also included: a dashboard and a **Security** tab on every device, global and de
 | Defender status, settings and ASR rules | Firewall profiles and rules |
 | ![Recovery keys](docs/screenshots/recovery-keys-dark.png) | ![Policies](docs/screenshots/policies-dark.png) |
 | Recovery key escrow and history | Global and device group policies |
+| ![TPM and Secure Boot](docs/screenshots/device-tpm-dark.png) | ![Dashboard in light mode](docs/screenshots/dashboard-light.png) |
+| TPM and Secure Boot status | Fleet dashboard in light mode |
 | ![Light mode](docs/screenshots/device-bitlocker-light.png) | ![Classic UI](docs/screenshots/classic-dark-device.png) |
 | Light mode | MeshCentral classic UI, night mode |
 
