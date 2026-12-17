@@ -176,3 +176,28 @@ test('ASR catalog has unique valid GUIDs', () => {
     assert.equal(new Set(ids).size, ids.length);
     for (const id of ids) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 });
+
+test('BitLocker set up with the hardware test reads as restart required, and a failed test as failed', () => {
+    const setUp = (extra) => {
+        const raw = snapshot();
+        Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, keyProtectors: [{ id: '{A}', type: 1 }, { id: '{B}', type: 3 }] }, extra);
+        return normalize.normalizeCollect(raw);
+    };
+    const pending = setUp({ hardwareTestStatus: 2, hardwareTestError: 0 });
+    assert.equal(pending.bitlocker.volumes[0].state, 'RestartRequired');
+    const check = policy.evaluate(pending, policy.defaultPolicy()).checks.find((c) => c.id === 'bitlocker.osProtected');
+    assert.equal(check.status, 'fail');
+    assert.match(check.message, /after the next restart/);
+    assert.equal(check.remediation, null, 'nothing to run: the device only needs a restart');
+
+    const failed = setUp({ hardwareTestStatus: 1, hardwareTestError: 2150695012 });
+    assert.equal(failed.bitlocker.volumes[0].state, 'HardwareTestFailed');
+    assert.equal(failed.bitlocker.volumes[0].hardwareTestError, '0x80310064');
+    assert.equal(policy.evaluate(failed, policy.defaultPolicy()).checks.find((c) => c.id === 'bitlocker.osProtected').remediation, 'bitlocker.enable');
+
+    // Collected before the hardware-test status was reported: a TPM protector on a decrypted drive means set up.
+    assert.equal(setUp({}).bitlocker.volumes[0].state, 'RestartRequired');
+    const plain = snapshot();
+    Object.assign(plain.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, keyProtectors: [] });
+    assert.equal(normalize.normalizeCollect(plain).bitlocker.volumes[0].state, 'Unprotected');
+});

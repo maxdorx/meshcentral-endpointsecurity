@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.4 - 2026-12-17
+
+- A drive where BitLocker is set up and waiting for the hardware-test restart now shows **Restart required** instead of Unprotected, with an explanation on the BitLocker tab. A failed hardware test shows **Hardware test failed** with the Windows error code, and Enable BitLocker is offered again. Both are BitLocker filter options. The agent module now reports the hardware-test status; data collected earlier is recognized by its TPM protector.
+- The device list has a **Refresh** button that reloads it from the server.
+- The drive badge shows a percentage only while encrypting or decrypting.
+
 ## 1.1.3 - 2026-12-17
 
 - The Security page fills the window down to the bottom edge. MeshCentral resizes the plugin frame after the page opens (for example when the footer is turned off), and the page now fits itself again whenever that happens.

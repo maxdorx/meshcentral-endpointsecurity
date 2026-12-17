@@ -177,6 +177,9 @@ function Es-VolumeInfo($Volume) {
     }
     $lock = Es-Try { Invoke-CimMethod -InputObject $Volume -MethodName GetLockStatus }
     if ($lock -and $null -eq $lock.error) { $info.lockStatus = [int64]$lock.LockStatus }
+    # 0 none, 1 failed, 2 pending: BitLocker set up with the hardware test waits for a restart.
+    $hw = Es-Try { Invoke-CimMethod -InputObject $Volume -MethodName GetHardwareTestStatus }
+    if ($hw -and $null -eq $hw.error -and $hw.ReturnValue -eq 0) { $info.hardwareTestStatus = [int64]$hw.TestStatus; $info.hardwareTestError = [int64]$hw.TestError }
     $method = Es-Try { Invoke-CimMethod -InputObject $Volume -MethodName GetEncryptionMethod }
     if ($method -and $null -eq $method.error) { $info.encryptionMethod = [int64]$method.EncryptionMethod }
     $prot = Es-Try { Es-Protectors $Volume }
