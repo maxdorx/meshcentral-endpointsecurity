@@ -90,7 +90,7 @@ Permissions are set per user or user group, with device group and device overrid
 | View security status | allowed | Visibility of the device |
 | Refresh security status | allowed | Visibility of the device |
 | Manage BitLocker / TPM / Defender / Firewall | denied | **Run commands** right on the device group |
-| View BitLocker recovery keys | denied | **Full rights** on the device group (the rule MeshCentral uses for its own key display) |
+| View BitLocker recovery keys | denied | Visibility of the device; full server administrator if its device group was deleted |
 | Manage security policies | denied | Edit rights on the device group; full server administrator for the global policy |
 | Run bulk operations | denied | Per-device rights for every selected device |
 | View audit history | denied | Only entries for devices the user can see |

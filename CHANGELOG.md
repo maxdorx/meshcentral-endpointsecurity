@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.9 - 2026-12-18
+
+- Revealing a recovery key now needs only the **View BitLocker recovery keys** permission on a device the user can access. It no longer needs full rights on the device group. The permission is still denied by default, reveals are still limited to 30 an hour and audited, and keys of deleted device groups stay limited to full server administrators. **Before upgrading, check who has this permission:** users who had it without full rights can now reveal keys.
+- The **Reveal** button on a device is shown only to users who can use it.
+
 ## 1.1.8 - 2026-12-18
 
 - On some devices Windows reports a TPM firmware request (clear, or enable and activate) that nobody made: asking whether an operation needs a key press is enough to make it show as pending, and it returns after being cancelled. The agent module now detects this. Such a request no longer shows a warning, counts as "restart pending" or blocks Enable BitLocker, and the TPM tab says that the request is false.

@@ -1129,20 +1129,19 @@ function tpmVersion(value) {
     var parts = String(value).split(',').map(function (p) { return p.trim(); });
     return parts.length === 3 ? parts[0] + ' (revision ' + parts[2] + ')' : String(value);
 }
-function keyTable(list, showDevice) {
+function keyTable(list, showDevice, canReveal) {
     return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
         h('thead', null, h('tr', null, (showDevice ? ['Device'] : []).concat(['Drive', 'Key ID', 'Status', 'Source', 'Escrowed', 'Device verified', 'Last seen', '']).map(function (t) { return h('th', { text: t }); }))),
         h('tbody', null, list.map(function (k) {
             return h('tr', null, showDevice ? cell(k.nodeName || k.nodeid) : null, cell(k.mountPoint + ' ' + (k.volumeType === 'OperatingSystem' ? '(OS)' : '')), h('td', { class: 'es-mono', title: k.protectorId, text: k.keyId }),
                 h('td', null, badge(k.status === 'active' ? 'ok' : 'none', KEY_STATUS[k.status] || k.status)), cell(KEY_SOURCE[k.source] || k.source), cell(fmtDate(k.firstEscrowedAt)), cell(k.deviceVerifiedAt ? fmtDate(k.deviceVerifiedAt) : 'Not yet'), cell(fmtDate(k.lastSeenOnDeviceAt)),
-                h('td', null, can('can_view_recovery_keys') ? h('button', { class: 'es-btn small', text: 'Reveal', onclick: function () { revealDialog(k); } }) : null));
+                h('td', null, canReveal ? h('button', { class: 'es-btn small', text: 'Reveal', onclick: function () { revealDialog(k); } }) : null));
         }))));
 }
 
 function renderDeviceKeys(body) {
     var keys = S.device.keys;
-    if (!S.device.can.revealKeys && can('can_view_recovery_keys')) body.appendChild(h('div', { class: 'es-note', text: 'Revealing keys requires full rights on this device group.' }));
-    body.appendChild(keys.length ? keyTable(keys, false) : h('div', { class: 'es-empty', text: 'No recovery keys are escrowed for this device.' }));
+    body.appendChild(keys.length ? keyTable(keys, false, S.device.can.revealKeys) : h('div', { class: 'es-empty', text: 'No recovery keys are escrowed for this device.' }));
 }
 
 function auditTable(entries) {
@@ -1163,7 +1162,7 @@ function renderDeviceHistory(body) {
 function renderKeysTab(body) {
     var q = h('input', { class: 'es-input', type: 'search', placeholder: 'Recovery key ID or device name', style: 'min-width:420px' });
     var results = h('div', { style: 'margin-top:12px' });
-    function run() { request('keys.search', { query: q.value }, { busy: 'Searching…' }).then(function (r) { clear(results).appendChild(r.keys.length ? keyTable(r.keys, true) : h('div', { class: 'es-empty', text: 'No matching keys.' })); }).catch(fail); }
+    function run() { request('keys.search', { query: q.value }, { busy: 'Searching…' }).then(function (r) { clear(results).appendChild(r.keys.length ? keyTable(r.keys, true, can('can_view_recovery_keys')) : h('div', { class: 'es-empty', text: 'No matching keys.' })); }).catch(fail); }
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
     body.appendChild(h('div', { class: 'es-note', text: 'Escrowed keys remain available when devices are offline, lost or deleted from MeshCentral.' }));
     body.appendChild(h('div', { class: 'es-toolbar' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export key list (no passwords)', onclick: function () { exportReport('keys'); } })));

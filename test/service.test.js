@@ -189,7 +189,7 @@ test('audit retention is 1 to 365 days and lowering it removes older entries at 
     assert.ok(Array.from(h.db.docs.values()).some((d) => d.type === 'esaudit' && d.action === 'settings.save'), 'newer entries kept');
 });
 
-test('recovery key reveal requires the permission, full device-group rights, and is audited', async () => {
+test('recovery key reveal requires the permission and access to the device, and is audited', async () => {
     const h = await setup();
     h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
     await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
@@ -197,15 +197,19 @@ test('recovery key reveal requires the permission, full device-group rights, and
 
     h.rights.set(`${helpdesk._id}|${MESH}`, 0x00020000 | 0x8);
     h.permissionSets.set(helpdesk._id, ['can_view', 'can_view_recovery_keys']);
-    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id }), /full rights/);
-    h.rights.set(`${helpdesk._id}|${MESH}`, ADMIN);
+    const detail = await h.call(helpdesk, { pluginaction: 'device', nodeid: NODE });
+    assert.equal(detail.can.revealKeys, true);
     const revealed = await h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id });
     assert.equal(revealed.password, VALID_PASSWORDS[1]);
+    h.rights.set(`${helpdesk._id}|${MESH}`, 0);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id }), /not accessible/, 'no access to the device');
+    h.rights.set(`${helpdesk._id}|${MESH}`, ADMIN);
     h.permissionSets.set(helpdesk._id, ['can_view']);
-    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id }), /permission/);
+    assert.equal((await h.call(helpdesk, { pluginaction: 'device', nodeid: NODE })).can.revealKeys, false);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'keys.reveal', keyId: key._id }), /permission/, 'full device-group rights do not replace the permission');
 
     const audits = Array.from(h.db.docs.values()).filter((d) => d.type === 'esaudit' && d.action === 'keys.reveal');
-    assert.deepEqual(audits.map((a) => a.outcome).sort(), ['refused', 'refused', 'success']);
+    assert.deepEqual(audits.map((a) => a.outcome).sort(), ['refused', 'success']);
     assert.ok(audits.every((a) => !JSON.stringify(a).includes(VALID_PASSWORDS[1])), 'audit entries never contain the key');
     assert.ok(h.events.some((e) => /Reveal recovery key \(success\)/.test(e.msg)), 'mirrored into the MeshCentral device event log');
 });
