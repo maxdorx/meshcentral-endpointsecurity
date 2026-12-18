@@ -66,7 +66,7 @@ MeshCentral 1.3 collects recovery passwords in agent sysinfo (`win-volumes.js` r
 
 ### TPM and Secure Boot
 
-- `Get-Tpm` and `Win32_Tpm` (`root\cimv2\Security\MicrosoftTpm`) provide readiness, version and lockout state. `Initialize-Tpm -AllowClear:$false -AllowPhysicalPresence:$false` and `Enable-TpmAutoProvisioning` are the safe operations. `Clear-Tpm` is excluded on purpose.
+- `Get-Tpm` and `Win32_Tpm` (`root\cimv2\Security\MicrosoftTpm`) provide readiness, version and lockout state. `Initialize-Tpm -AllowClear:$false -AllowPhysicalPresence:$false` and `Enable-TpmAutoProvisioning` are the safe operations. `Clear-Tpm` is excluded on purpose. On some devices `GetPhysicalPresenceConfirmationStatus` makes the operation it asks about appear as the pending request; the agent detects this by asking about a second operation, restores the value, and Enable BitLocker withdraws such a false request (`SetPhysicalPresenceRequest 0`).
 - `Confirm-SecureBootUEFI` throws on legacy BIOS. Firmware type comes from `PEFirmwareType` with a fallback to `$env:firmware_type`, because `PEFirmwareType` was absent on the Windows 11 26H2 test device.
 - Secure Boot certificates: Microsoft's 2011 CAs expired in 2026. Status comes from `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing\UEFICA2023Status` (`NotStarted`, `InProgress`, `Updated`) and `UEFICA2023Error`. As a fallback, the plugin also checks whether the DB contains "Windows UEFI CA 2023". Microsoft notes that `WindowsUEFICA2023Capable` is informational only, so it is not used. Deployment is left to Windows servicing; the plugin reports it and offers a policy check.
 

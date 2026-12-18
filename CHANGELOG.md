@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.1.8 - 2026-12-18
+
+- On some devices Windows reports a TPM firmware request (clear, or enable and activate) that nobody made: asking whether an operation needs a key press is enough to make it show as pending, and it returns after being cancelled. The agent module now detects this. Such a request no longer shows a warning, counts as "restart pending" or blocks Enable BitLocker, and the TPM tab says that the request is false.
+- Enable BitLocker withdraws a false request first and stops if it cannot. The TPM is never cleared. Requests still block, as before, on devices without this fault and on devices whose firmware would ask the user to press a key.
+
 ## 1.1.7 - 2026-12-17
 
 - The agent module reads the TPM operation that Windows has queued for the firmware (physical presence request), read-only. A device with a pending **TPM clear** shows a note on its page: when it happens, whether the user will be asked to press a key, what clearing erases, and the options (clear with the user present, leave it, update firmware). The TPM tab shows the request, and the TPM badge says "clear pending (key press)".

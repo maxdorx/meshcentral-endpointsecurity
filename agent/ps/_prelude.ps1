@@ -220,12 +220,23 @@ function Es-Tpm {
     $result.manufacturerIdTxt = Es-Str $wmi.ManufacturerIdTxt 20
     $result.manufacturerVersion = Es-Str $wmi.ManufacturerVersion 60
     $result.physicalPresenceVersion = Es-Str $wmi.PhysicalPresenceVersionInfo 20
-    # Read-only: the operation queued for the firmware at the next restart (physical presence interface).
+    # The operation queued for the firmware at the next restart (physical presence interface).
+    # On some devices, asking for the confirmation status of an operation makes
+    # that operation show up as the pending request, so the request says nothing
+    # about what was really queued. Detect that by asking about another
+    # operation, then ask about the first one again to leave the value as found.
     try {
         $ppi = @{ request = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceRequest -ErrorAction Stop).Request }
         try { $ppi.transition = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceTransition -ErrorAction Stop).Transition } catch { }
         if ($ppi.request -gt 0) {
             try { $ppi.confirmation = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceConfirmationStatus -Arguments @{ Operation = [uint32]$ppi.request } -ErrorAction Stop).ConfirmationStatus } catch { }
+            try {
+                $other = if ($ppi.request -eq 5) { 6 } else { 5 }
+                $null = Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceConfirmationStatus -Arguments @{ Operation = [uint32]$other } -ErrorAction Stop
+                $seen = [int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceRequest -ErrorAction Stop).Request
+                $null = Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceConfirmationStatus -Arguments @{ Operation = [uint32]$ppi.request } -ErrorAction Stop
+                $ppi.unreliable = ($seen -eq $other)
+            } catch { }
         }
         $result.ppi = $ppi
     } catch { }
@@ -250,6 +261,15 @@ function Es-Tpm {
         } catch { }
     }
     return $result
+}
+
+# Withdraws a pending firmware request that Es-Tpm found to be unreliable.
+function Es-CancelFalseTpmRequest {
+    $wmi = Get-CimInstance -Namespace 'root\cimv2\Security\MicrosoftTpm' -ClassName Win32_Tpm -ErrorAction Stop
+    $r = Invoke-CimMethod -InputObject $wmi -MethodName SetPhysicalPresenceRequest -Arguments @{ Request = [uint32]0 } -ErrorAction Stop
+    if ($r.ReturnValue -ne 0) { return $false }
+    if ([int](Invoke-CimMethod -InputObject $wmi -MethodName GetPhysicalPresenceRequest -ErrorAction Stop).Request -ne 0) { return $false }
+    return (-not [bool](Get-Tpm -ErrorAction Stop).RestartPending)
 }
 
 function Es-RunNative([string]$File, [string[]]$Arguments) {

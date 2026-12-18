@@ -80,6 +80,9 @@ function Es-EnableBitLocker {
         if ($policy.prebootAuthRequired) { Es-Fail 'Group Policy requires a startup PIN or key. Enable BitLocker on the device itself.' 'preboot-required' }
         $tpm = Es-Tpm
         if (-not $tpm.present -or -not $tpm.ready) { Es-Fail 'The TPM is not present or not ready.' 'tpm-not-ready' }
+        if ($tpm.restartPending -and $tpm.ppi -and $tpm.ppi.unreliable -and $tpm.ppi.confirmation -eq 4) {
+            if (Es-CancelFalseTpmRequest) { $tpm.restartPending = $false; $steps += @{ step = 'cancel-false-tpm-request'; exitCode = 0 } }
+        }
         if ($tpm.restartPending) { Es-Fail 'The TPM has a pending restart. Restart the device first.' 'tpm-not-ready' }
         $types = @($info.keyProtectors | ForEach-Object { $_.type })
         foreach ($t in $types) { if ($t -in @(2, 4, 5, 6, 8)) { Es-Fail 'The drive has a PIN, password or startup key protector.' 'preboot-required' } }

@@ -244,4 +244,18 @@ test('a pending TPM clear is reported with whether the user must press a key', (
     assert.equal(enable.summary.tpm.pending.op, 'enable');
     assert.equal(deviceFilterMatches(enable, 'tpm', 'otherpending'), true);
     assert.equal(deviceFilterMatches(enable, 'tpm', 'clearkey'), false);
+    // Windows reports whatever was last asked about: not a real request.
+    const fake = row({ request: 5, transition: 2, confirmation: 4, unreliable: true });
+    assert.equal(fake.summary.tpm.pending, null);
+    assert.equal(fake.summary.tpm.falseRequest, true);
+    assert.equal(fake.summary.tpm.restartPending, false);
+    assert.equal(deviceFilterMatches(fake, 'bitlocker', 'ready'), true);
+    assert.equal(deviceFilterMatches(fake, 'tpm', 'restart'), false);
+    const fakeKey = row({ request: 5, transition: 2, confirmation: 3, unreliable: true });
+    assert.equal(fakeKey.summary.tpm.falseRequest, false, 'key-press devices stay blocked');
+    assert.equal(deviceFilterMatches(fakeKey, 'tpm', 'clearkey'), true);
+    assert.equal(deviceFilterMatches(fakeKey, 'bitlocker', 'ready'), false);
+    const real = row({ request: 5, transition: 2, confirmation: 4, unreliable: false });
+    assert.equal(real.summary.tpm.falseRequest, false);
+    assert.equal(deviceFilterMatches(real, 'bitlocker', 'ready'), false);
 });

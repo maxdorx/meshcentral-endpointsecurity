@@ -811,9 +811,9 @@ function readiness(snap, v) {
     if (v.volumeType === 'OperatingSystem') {
         var t = snap.tpm || {};
         if (t.present !== true) problems.push('No usable TPM.'); else if (t.ready !== true) problems.push('TPM not ready.');
-        var pend = snap.tpm && S.device && S.device.state && S.device.state.summary ? S.device.state.summary.tpm.pending : null;
+        var sumTpm = snap.tpm && S.device && S.device.state && S.device.state.summary ? S.device.state.summary.tpm : null, pend = sumTpm && sumTpm.pending;
         if (pend && pend.op === 'clear') problems.push('Windows has asked the firmware to clear the TPM. Resolve that first (see the note above), refresh, then enable.');
-        else if (t.restartPending) problems.push('The TPM has a pending restart. Restart the device, refresh, then enable.');
+        else if (sumTpm ? sumTpm.restartPending : t.restartPending) problems.push('The TPM has a pending restart. Restart the device, refresh, then enable.');
         if (bl.policy && bl.policy.prebootAuthRequired) problems.push('Group Policy requires a startup PIN or key.');
         if (v.hasPrebootProtector) problems.push('The drive has a PIN, password or startup key protector.');
     } else {
@@ -884,7 +884,7 @@ function renderTpm(body) {
         h('section', { class: 'es-section' }, h('h2', { text: 'TPM' }),
             t.error ? h('div', { class: 'es-note warn', text: t.error }) : null,
             fields([['Present', yesNo(t.present)], ['Version', tpmVersion(t.specVersion)], ['Ready', yesNo(t.ready)], ['Enabled', yesNo(t.enabled)], ['Activated', yesNo(t.activated)], ['Owned', yesNo(t.owned)],
-                ['Restart pending', yesNo(t.restartPending)], ['Pending firmware request', tpmRequestText(d.state.summary && d.state.summary.tpm.pending)], ['Locked out', yesNo(t.lockedOut) + (t.lockoutCount ? ' (' + t.lockoutCount + ')' : '')], ['Auto-provisioning', t.autoProvisioning], ['Manufacturer', (t.manufacturerIdTxt || '') + ' ' + (t.manufacturerVersion || '')]]),
+                ['Restart pending', yesNo(d.state.summary ? d.state.summary.tpm.restartPending : t.restartPending)], ['Pending firmware request', d.state.summary && d.state.summary.tpm.falseRequest ? 'None (Windows reports a false request on this device)' : tpmRequestText(d.state.summary && d.state.summary.tpm.pending)], ['Locked out', yesNo(t.lockedOut) + (t.lockoutCount ? ' (' + t.lockoutCount + ')' : '')], ['Auto-provisioning', t.autoProvisioning], ['Manufacturer', (t.manufacturerIdTxt || '') + ' ' + (t.manufacturerVersion || '')]]),
             h('div', { class: 'es-actions', style: 'margin-top:10px' },
                 d.can['tpm.initialize'] && t.present && !t.ready ? h('button', { class: 'es-btn primary', text: 'Initialize TPM', onclick: function () { runDeviceOp('tpm.initialize', {}, 'Initialize the TPM without clearing it. Recovery passwords for encrypted drives are escrowed first.'); } }) : null,
                 d.can['tpm.enableAutoProvisioning'] && t.present && t.autoProvisioning !== 'Enabled' ? h('button', { class: 'es-btn', text: 'Enable auto-provisioning', onclick: function () { runDeviceOp('tpm.enableAutoProvisioning', {}, 'Let Windows provision the TPM automatically.'); } }) : null),
