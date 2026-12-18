@@ -109,6 +109,7 @@ function createDevice(options) {
                 if (!device.protectors.some((p) => p.type === 'Tpm')) device.protectors.push({ id: '{TTTTTTTT-0000-0000-0000-000000000001}', type: 'Tpm' });
                 return { ok: true, data: { ok: true, restartRequired: true } };
             case 'firewall.apply': return { ok: true, data: { ok: true, token: params.token, pending: true, connectivity: 'verified', warnings: [] } };
+            case 'bitlocker.backupToAD': return { ok: true, data: { ok: true, saved: true } };
             case 'firewall.commit': return { ok: true, data: { ok: true, committed: true } };
             default: return { ok: true, data: { ok: true } };
         }

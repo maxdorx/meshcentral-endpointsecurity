@@ -105,7 +105,7 @@ function Es-Platform {
 $script:EsFveNames = @('UseAdvancedStartup', 'EnableBDEWithNoTPM', 'UseTPM', 'UseTPMPIN', 'UseTPMKey', 'UseTPMKeyPIN',
     'EncryptionMethodWithXtsOs', 'EncryptionMethodWithXtsFdv', 'EncryptionMethodWithXtsRdv', 'EncryptionMethod',
     'OSRecovery', 'OSRequireActiveDirectoryBackup', 'OSActiveDirectoryBackup', 'OSManageDRA', 'OSHideRecoveryPage',
-    'FDVRecovery', 'FDVRequireActiveDirectoryBackup', 'OSEncryptionType', 'FDVEncryptionType', 'RDVDenyWriteAccess', 'FDVDenyWriteAccess')
+    'FDVRecovery', 'FDVRequireActiveDirectoryBackup', 'FDVActiveDirectoryBackup', 'OSEncryptionType', 'FDVEncryptionType', 'RDVDenyWriteAccess', 'FDVDenyWriteAccess')
 
 function Es-FvePolicy {
     $values = Es-RegValues 'HKLM:\SOFTWARE\Policies\Microsoft\FVE'

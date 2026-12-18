@@ -214,6 +214,70 @@ test('recovery key reveal requires the permission and access to the device, and 
     assert.ok(h.events.some((e) => /Reveal recovery key \(success\)/.test(e.msg)), 'mirrored into the MeshCentral device event log');
 });
 
+test('recovery keys are saved to Active Directory once, and again after a rotation', async () => {
+    const h = await setup();
+    const device = createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] });
+    device.snapshot.platform.domainJoined = true;
+    Object.assign(device.snapshot.bitlocker.volumes[0], { conversionStatus: 1, protectionStatus: 1, encryptionPercentage: 100 });
+    h.addNode(NODE, MESH, device);
+    const sent = () => device.calls.filter((c) => c.op === 'bitlocker.backupToAD').map((c) => c.params.protectorId);
+    const refresh = () => h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    const manual = () => h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.backupToAD', params: {} });
+    const status = async () => (await h.call(siteAdmin, { pluginaction: 'dashboard' })).rows.find((r) => r.nodeid === NODE).ad;
+    const age = (ms) => { for (const d of h.db.docs.values()) if (d.type === 'esstate') for (const r of Object.values(d.adBackup || {})) r.triedAt -= ms; };
+
+    await refresh();
+    const boot = await h.call(siteAdmin, { pluginaction: 'bootstrap' });
+    assert.equal(boot.settings.adBackupAutomatic, false);
+    device.snapshot.bitlocker.policy.values = { OSActiveDirectoryBackup: 1 };
+    await refresh();
+    assert.equal(sent().length, 0, 'off by default');
+    assert.equal(await status(), 'pending');
+    device.snapshot.bitlocker.policy.values = {};
+    await h.call(siteAdmin, { pluginaction: 'settings.save', settings: Object.assign({}, boot.settings, { adBackupAutomatic: true }) });
+    await refresh();
+    assert.equal(sent().length, 0, 'Group Policy does not allow it');
+    assert.equal(await status(), 'nopolicy');
+
+    device.snapshot.bitlocker.policy.values = { OSActiveDirectoryBackup: 1 };
+    device.handlers['bitlocker.backupToAD'] = () => ({ ok: false, error: 'No domain controller is reachable.', code: 'ad-unreachable' });
+    await refresh();
+    await refresh();
+    assert.equal(sent().length, 1, 'not retried within the hour');
+    assert.equal(await status(), 'waiting');
+    age(2 * 3600000);
+    device.handlers['bitlocker.backupToAD'] = () => ({ ok: true, data: { ok: true } });
+    await refresh();
+    assert.equal(await status(), 'failed', 'an old agent module cannot confirm the backup');
+    age(2 * 3600000);
+    device.handlers['bitlocker.backupToAD'] = () => ({ ok: false, error: 'Failed (0x80070005).', code: 'ad-failed' });
+    await refresh();
+    age(2 * 3600000);
+    await refresh();
+    assert.equal(sent().length, 3, 'other failures wait a day');
+    age(24 * 3600000);
+    delete device.handlers['bitlocker.backupToAD'];
+    await refresh();
+    assert.equal(await status(), 'saved');
+    age(48 * 3600000);
+    await refresh();
+    assert.equal(sent().length, 4, 'a saved key is not sent again');
+
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.rotate', params: { mountPoint: 'C:' }, confirm: true });
+    assert.equal(sent().length, 5, 'the new key is sent after a rotation');
+    assert.notEqual(sent()[4], sent()[3]);
+    assert.equal(await status(), 'saved');
+    await manual();
+    assert.equal(sent().length, 6, 'the button always sends');
+    device.handlers['bitlocker.backupToAD'] = () => ({ ok: false, error: 'Group Policy does not allow it.', code: 'ad-policy' });
+    await assert.rejects(manual(), /0 of 1 .*Group Policy/);
+    assert.equal(await status(), 'saved', 'an earlier success is kept');
+    const outcomes = Array.from(h.db.docs.values()).filter((d) => d.type === 'esaudit' && d.action === 'bitlocker.backupToAD').map((d) => d.outcome).sort();
+    assert.deepEqual(outcomes, ['failure', 'failure', 'success', 'success', 'success']);
+    const detail = await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE });
+    assert.equal(detail.state.adBackup.status, 'saved');
+});
+
 test('a device deleted from MeshCentral can be removed from the list, keeping its keys', async () => {
     const h = await setup();
     h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));

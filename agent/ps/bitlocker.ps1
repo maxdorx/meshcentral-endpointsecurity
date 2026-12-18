@@ -179,14 +179,29 @@ function Es-EnableAutoUnlock {
     return @{ ok = $true; volume = (Es-VolumeInfo (Es-FindVolume $info.mountPoint)); output = $r.output }
 }
 
+function Es-DomainControllerReachable([string]$Domain) {
+    $nltest = Join-Path $env:windir 'System32\nltest.exe'
+    if (-not (Test-Path -LiteralPath $nltest)) { return $true }
+    # nltest reports "not found" on stderr, which must not stop the script.
+    $ErrorActionPreference = 'Continue'
+    $r = Es-RunNative $nltest @(('/dsgetdc:' + $Domain), '/force')
+    return ($r.exitCode -eq 0)
+}
+
 function Es-BackupToAd {
     $v = Es-RequireVolume
     $id = [string](Es-Param 'protectorId' '')
     if ($id -notmatch '^\{[0-9A-Fa-f-]{36}\}$') { Es-Fail 'Invalid protector.' 'invalid-params' }
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem
     if (-not $cs.PartOfDomain) { Es-Fail 'The device is not joined to an Active Directory domain.' 'not-domain-joined' }
-    $r = Es-SimpleBde @('-protectors', '-adbackup', (Es-VolumeMountPoint $v), '-id', $id) 'Active Directory backup'
-    return @{ ok = $true; output = $r.output }
+    if (-not (Es-DomainControllerReachable $cs.Domain)) { Es-Fail 'No domain controller is reachable. Connect the device to the company network or VPN.' 'ad-unreachable' }
+    # The WMI method is used because it reports "Group Policy does not permit
+    # this, nothing was attempted" as its own return value (1).
+    $r = Invoke-CimMethod -InputObject $v -MethodName BackupRecoveryInformationToActiveDirectory -Arguments @{ VolumeKeyProtectorID = $id }
+    $code = [int64]$r.ReturnValue
+    if ($code -eq 1) { Es-Fail 'Group Policy on the device does not allow saving recovery keys to Active Directory.' 'ad-policy' }
+    if ($code -ne 0) { Es-Fail ('Active Directory backup failed (0x{0:X8}).' -f $code) 'ad-failed' }
+    return @{ ok = $true; saved = $true }
 }
 
 switch ($EsOp) {

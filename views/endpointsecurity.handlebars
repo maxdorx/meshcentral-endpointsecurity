@@ -105,7 +105,7 @@ html.es-classic .es-progress { display: none; }
 var boot = window.ES_BOOT || {};
 var S = {
     info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {},
-    filter: { mesh: '', search: '', status: '', agent: '', bitlocker: '', tpm: '', secureboot: '', defender: '', firewall: '', keys: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
+    filter: { mesh: '', search: '', status: '', agent: '', bitlocker: '', tpm: '', secureboot: '', defender: '', firewall: '', keys: '', ad: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
 };
 // 'modern' (default3, Bootstrap) or 'classic' (default, style.css), from the page around this frame.
 var UI = 'classic';
@@ -460,7 +460,8 @@ var DEVICE_FILTERS = [
     ['secureboot', 'Secure Boot: all', [['on', 'On'], ['offuefi', 'Off (UEFI, firmware setting)'], ['legacy', 'Legacy BIOS']]],
     ['defender', 'Defender: all', [['on', 'Real-time on'], ['realtimeoff', 'Real-time off'], ['otherav', 'Passive or other antivirus'], ['threats', 'Active threats'], ['oldsig', 'Signatures older than 7 days'], ['unavailable', 'Not available']]],
     ['firewall', 'Firewall: all', [['allon', 'All profiles on'], ['someoff', 'One or more profiles off'], ['unavailable', 'Not available']]],
-    ['keys', 'Recovery keys: all', [['escrowed', 'Escrowed'], ['missing', 'BitLocker on, no key escrowed']]]
+    ['keys', 'Recovery keys: all', [['escrowed', 'Escrowed'], ['missing', 'BitLocker on, no key escrowed']]],
+    ['ad', 'AD backup: all', [['saved', 'Saved to AD'], ['notsaved', 'Not in AD'], ['waiting', 'Waiting for AD'], ['failed', 'Failed'], ['nopolicy', 'Group Policy not applied']]]
 ];
 
 // Devices without collected data match no filter except the agent state.
@@ -501,6 +502,11 @@ function deviceFilterMatches(r, name, value) {
         case 'firewall:allon': return fw.available && fw.profilesTotal > 0 && fw.profilesEnabled === fw.profilesTotal;
         case 'firewall:someoff': return fw.profilesTotal > 0 && fw.profilesEnabled < fw.profilesTotal;
         case 'firewall:unavailable': return !fw.available;
+        case 'ad:saved': return r.ad === 'saved';
+        case 'ad:notsaved': return !!r.ad && r.ad !== 'saved';
+        case 'ad:waiting': return r.ad === 'waiting';
+        case 'ad:failed': return r.ad === 'failed';
+        case 'ad:nopolicy': return r.ad === 'nopolicy';
         case 'keys:escrowed': return r.keys > 0;
         case 'keys:missing': return (st === 'Protected' || st === 'Encrypting' || st === 'Suspended') && !r.keys;
     }
@@ -832,12 +838,22 @@ function readiness(snap, v) {
     return problems;
 }
 
+// "Saved" is what Windows on the device reported; the server does not read AD.
+var AD_STATUS = { saved: ['ok', 'Saved to AD'], waiting: ['warn', 'Waiting for AD'], failed: ['bad', 'Failed'], nopolicy: ['warn', 'Group Policy not applied'], pending: ['warn', 'Not sent yet'], notjoined: ['none', 'Not domain joined'] };
+function adStatusCell(ad) {
+    var m = ad && AD_STATUS[ad.status];
+    if (!m) return '—';
+    var errors = Object.keys(ad.records).map(function (id) { return ad.records[id]; }).filter(function (r) { return r.error && !r.savedAt; });
+    var last = errors[errors.length - 1];
+    return h('span', null, badge(m[0], m[1]), last && (ad.status === 'failed' || ad.status === 'waiting') ? ' ' + last.error + ' (' + ago(last.triedAt) + ')' : '');
+}
+
 function renderBitLocker(body) {
     var d = S.device, snap = d.state.snapshot, bl = snap.bitlocker, pol = bl.policy || {};
     var info = h('section', { class: 'es-section' }, h('h2', { text: 'BitLocker' }),
         fields([['Available', bl.available ? 'Yes' : (bl.reason || 'No')], ['Preboot authentication', pol.prebootAuthRequired ? 'Required by Group Policy' : 'Not required'],
             ['Encryption method policy', pol.osMethodPolicy ? ({ 3: 'AES-CBC 128', 4: 'AES-CBC 256', 6: 'XTS-AES 128', 7: 'XTS-AES 256' }[pol.osMethodPolicy] || pol.osMethodPolicy) : 'Not configured'],
-            ['AD backup required', pol.requiresAdBackup ? 'Yes' : 'No'], ['Windows RE', bl.winre ? (bl.winre.enabled ? 'Enabled' : 'Disabled') : '—']]),
+            ['AD backup required', pol.requiresAdBackup ? 'Yes' : 'No'], ['Active Directory backup', adStatusCell(d.state.adBackup)], ['Windows RE', bl.winre ? (bl.winre.enabled ? 'Enabled' : 'Disabled') : '—']]),
         d.can['bitlocker.escrow'] ? h('div', { class: 'es-actions', style: 'margin-top:10px' }, h('button', { class: 'es-btn', text: 'Escrow recovery keys', onclick: function () { runDeviceOp('bitlocker.escrow', {}, 'Back up all recovery passwords on this device to the server.'); } }),
             d.can['bitlocker.backupToAD'] && snap.platform.domainJoined ? h('button', { class: 'es-btn', text: 'Back up to Active Directory', onclick: function () { runDeviceOp('bitlocker.backupToAD', {}, 'Back up all recovery passwords to Active Directory.'); } }) : null) : null);
     body.appendChild(info);
@@ -1138,19 +1154,19 @@ function tpmVersion(value) {
     var parts = String(value).split(',').map(function (p) { return p.trim(); });
     return parts.length === 3 ? parts[0] + ' (revision ' + parts[2] + ')' : String(value);
 }
-function keyTable(list, showDevice, canReveal) {
+function keyTable(list, showDevice, canReveal, ad) {
     return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
-        h('thead', null, h('tr', null, (showDevice ? ['Device'] : []).concat(['Drive', 'Key ID', 'Status', 'Source', 'Escrowed', 'Device verified', 'Last seen', '']).map(function (t) { return h('th', { text: t }); }))),
+        h('thead', null, h('tr', null, (showDevice ? ['Device'] : []).concat(['Drive', 'Key ID', 'Status', 'Source', 'Escrowed', 'Device verified'], ad ? ['Saved to AD'] : [], ['Last seen', '']).map(function (t) { return h('th', { text: t }); }))),
         h('tbody', null, list.map(function (k) {
             return h('tr', null, showDevice ? cell(k.nodeName || k.nodeid) : null, cell(k.mountPoint + ' ' + (k.volumeType === 'OperatingSystem' ? '(OS)' : '')), h('td', { class: 'es-mono', title: k.protectorId, text: k.keyId }),
-                h('td', null, badge(k.status === 'active' ? 'ok' : 'none', KEY_STATUS[k.status] || k.status)), cell(KEY_SOURCE[k.source] || k.source), cell(fmtDate(k.firstEscrowedAt)), cell(k.deviceVerifiedAt ? fmtDate(k.deviceVerifiedAt) : 'Not yet'), cell(fmtDate(k.lastSeenOnDeviceAt)),
+                h('td', null, badge(k.status === 'active' ? 'ok' : 'none', KEY_STATUS[k.status] || k.status)), cell(KEY_SOURCE[k.source] || k.source), cell(fmtDate(k.firstEscrowedAt)), cell(k.deviceVerifiedAt ? fmtDate(k.deviceVerifiedAt) : 'Not yet'), ad ? cell(ad.records[k.protectorId] && ad.records[k.protectorId].savedAt ? fmtDate(ad.records[k.protectorId].savedAt) : 'No') : null, cell(fmtDate(k.lastSeenOnDeviceAt)),
                 h('td', null, canReveal ? h('button', { class: 'es-btn small', text: 'Reveal', onclick: function () { revealDialog(k); } }) : null));
         }))));
 }
 
 function renderDeviceKeys(body) {
     var keys = S.device.keys;
-    body.appendChild(keys.length ? keyTable(keys, false, S.device.can.revealKeys) : h('div', { class: 'es-empty', text: 'No recovery keys are escrowed for this device.' }));
+    body.appendChild(keys.length ? keyTable(keys, false, S.device.can.revealKeys, S.device.state && S.device.state.adBackup) : h('div', { class: 'es-empty', text: 'No recovery keys are escrowed for this device.' }));
 }
 
 function auditTable(entries) {
@@ -1270,6 +1286,7 @@ function renderSettings(body) {
         cb('firewallConnectivityTest', 'Test the agent connection after firewall changes (turn off if agents use a proxy)'),
         cb('auditEnabled', 'Audit logging (also writes to the MeshCentral device event log)'),
         cb('importNativeKeys', 'Import recovery keys collected by MeshCentral'),
+        cb('adBackupAutomatic', 'Save recovery keys to Active Directory automatically (domain-joined devices with the BitLocker Group Policy setting)'),
         cb('autoRemediationEnabled', 'Allow automatic remediation (must also be turned on in a policy)')),
         h('div', { class: 'es-actions', style: 'margin-top:12px' }, h('button', { class: 'es-btn primary', text: 'Save settings', onclick: function () {
             request('settings.save', { settings: s }, { busy: 'Saving…' }).then(function (r) { S.info.settings = r.settings; S.info.auditEnabled = r.settings.auditEnabled; toast('Settings saved.'); }).catch(fail);

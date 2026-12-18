@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 - 2026-12-18
+
+- New setting **Save recovery keys to Active Directory automatically**, off by default. After each collection, a domain-joined device whose Group Policy allows it ("Save BitLocker recovery information to AD DS") sends any recovery key that has not been saved yet. A saved key is not sent again; a new key, for example after a rotation, is. Without a reachable domain controller the device waits and is tried again at a later collection, at most once an hour. Other failures are tried again at most once a day.
+- The BitLocker tab shows the Active Directory backup status, the device's Recovery keys tab shows when each key was saved, and the device list has an **AD backup** filter. "Saved" means that Windows on the device reported success; the server does not read Active Directory.
+- **Back up to Active Directory** always sends the keys again. It now checks for a domain controller first and reports when Group Policy does not allow the backup.
+
 ## 1.2.0 - 2026-12-18
 
 - Devices deleted from MeshCentral can be taken off the Security list: open the device and select **Remove from list** (full server administrators only). Its status, exceptions and queued operations are deleted. Recovery keys and audit entries are kept, and the keys can still be found under **Recovery keys**.

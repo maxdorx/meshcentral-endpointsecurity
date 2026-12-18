@@ -106,6 +106,7 @@ Every change is written to the plugin audit log and to the device's MeshCentral 
 - **Escrow verified:** the key was stored, read back, decrypted and matched what the device reported. **Device verified:** the device confirmed that the protector has that password.
 - Before enabling BitLocker, rotating a recovery password or initializing the TPM, a recovery password for each affected drive is escrowed and device verified. If that fails, nothing is changed.
 - Keys are never deleted. Rotated or removed protectors stay in the history, and devices deleted from MeshCentral keep their keys. Full administrators can reveal keys for devices whose device group was deleted. **Remove from list** on a deleted device also keeps its keys.
+- **Active Directory copy (optional):** turn on **Save recovery keys to Active Directory automatically** in Settings. Devices need the Group Policy setting *Choose how BitLocker-protected operating system drives can be recovered* with *Save BitLocker recovery information to AD DS* (and the matching setting for fixed data drives). Each key is sent once, when a domain controller is reachable.
 - Help desk lookup: search **Recovery keys** for the 8-character key ID shown on the BitLocker recovery screen.
 - Every reveal is audited (unless audit logging is turned off). Each user can reveal at most 30 keys per hour.
 - MeshCentral 1.3 itself collects recovery passwords in plain text as part of device information. The plugin imports them, which helps with devices that never come back online. It cannot change how MeshCentral stores them.
