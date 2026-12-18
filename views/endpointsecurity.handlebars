@@ -456,7 +456,7 @@ function rowMatches(r) {
 var DEVICE_FILTERS = [
     ['agent', 'All agent states', [['online', 'Online'], ['offline', 'Offline']]],
     ['bitlocker', 'BitLocker: all', [['protected', 'Protected'], ['encrypting', 'Encrypting or decrypting'], ['restart', 'Restart required'], ['hwfailed', 'Hardware test failed'], ['suspended', 'Suspended'], ['waiting', 'Waiting for activation'], ['off', 'Off'], ['ready', 'Off, ready to enable'], ['unavailable', 'Not available']]],
-    ['tpm', 'TPM: all', [['ready2', 'TPM 2.0, ready'], ['restart', 'Restart pending'], ['clearkey', 'Clear pending, user key press'], ['clearsilent', 'Clear pending, no key press'], ['otherpending', 'Other firmware request pending'], ['notready', 'Present, not ready'], ['v12', 'TPM 1.2'], ['none', 'No TPM']]],
+    ['tpm', 'TPM: all', [['ready2', 'TPM 2.0, ready'], ['restart', 'Restart pending'], ['clearkey', 'Clear pending, user key press'], ['clearsilent', 'Clear pending, no key press'], ['otherpending', 'Other firmware request pending'], ['unverified', 'Request unverified'], ['notready', 'Present, not ready'], ['v12', 'TPM 1.2'], ['none', 'No TPM']]],
     ['secureboot', 'Secure Boot: all', [['on', 'On'], ['offuefi', 'Off (UEFI, firmware setting)'], ['legacy', 'Legacy BIOS']]],
     ['defender', 'Defender: all', [['on', 'Real-time on'], ['realtimeoff', 'Real-time off'], ['otherav', 'Passive or other antivirus'], ['threats', 'Active threats'], ['oldsig', 'Signatures older than 7 days'], ['unavailable', 'Not available']]],
     ['firewall', 'Firewall: all', [['allon', 'All profiles on'], ['someoff', 'One or more profiles off'], ['unavailable', 'Not available']]],
@@ -483,10 +483,11 @@ function deviceFilterMatches(r, name, value) {
         case 'bitlocker:ready': return s.bitlocker.available && st === 'Unprotected' && tpmUsable && !s.bitlocker.prebootRequired;
         case 'bitlocker:unavailable': return !s.bitlocker.available;
         case 'tpm:ready2': return tpmUsable;
-        case 'tpm:restart': return t.present === true && t.restartPending === true;
-        case 'tpm:clearkey': return !!t.pending && t.pending.op === 'clear' && t.pending.keyPress !== false;
+        case 'tpm:restart': return t.present === true && t.restartPending === true && !(t.pending && t.pending.unverified);
+        case 'tpm:clearkey': return !!t.pending && !t.pending.unverified && t.pending.op === 'clear' && t.pending.keyPress !== false;
         case 'tpm:clearsilent': return !!t.pending && t.pending.op === 'clear' && t.pending.keyPress === false;
-        case 'tpm:otherpending': return !!t.pending && t.pending.op !== 'clear';
+        case 'tpm:otherpending': return !!t.pending && !t.pending.unverified && t.pending.op !== 'clear';
+        case 'tpm:unverified': return !!t.pending && t.pending.unverified === true;
         case 'tpm:notready': return t.present === true && t.ready === false;
         case 'tpm:v12': return t.present === true && String(t.version || '').charAt(0) === '1';
         case 'tpm:none': return t.present === false;
@@ -526,8 +527,9 @@ function areaBadge(r, area) {
     }
     if (area === 'tpm') {
         var t = s.tpm, b = s.secureBoot;
-        var label = (t.present ? 'TPM ' + (t.version || '?') : t.present === false ? 'No TPM' : 'TPM ?') + (t.pending && t.pending.op === 'clear' ? ' · clear pending' + (t.pending.keyPress === false ? '' : ' (key press)') : t.restartPending ? ' · restart pending' : '') + ' · SB ' + (b.enabled ? 'on' : b.enabled === false ? 'off' : '?');
-        return badge(t.present && t.ready && b.enabled && !t.restartPending ? 'ok' : (t.present === null || (t.restartPending && b.enabled && !(t.pending && t.pending.op === 'clear')) ? 'warn' : 'bad'), label);
+        var unverified = !!t.pending && t.pending.unverified === true, clearing = !!t.pending && !unverified && t.pending.op === 'clear', attention = t.restartPending || unverified;
+        var label = (t.present ? 'TPM ' + (t.version || '?') : t.present === false ? 'No TPM' : 'TPM ?') + (unverified ? ' · request unverified' : clearing ? ' · clear pending' + (t.pending.keyPress === false ? '' : ' (key press)') : t.restartPending ? ' · restart pending' : '') + ' · SB ' + (b.enabled ? 'on' : b.enabled === false ? 'off' : '?');
+        return badge(t.present && t.ready && b.enabled && !attention ? 'ok' : (t.present === null || (attention && b.enabled && !clearing) ? 'warn' : 'bad'), label);
     }
     if (area === 'defender') {
         var d = s.defender;
@@ -730,7 +732,7 @@ var PPI_NAMES = { 1: 'Enable', 2: 'Disable', 3: 'Activate', 5: 'Clear', 6: 'Enab
 function tpmRequestText(p) {
     if (!p) return 'None';
     var who = p.keyPress === true ? 'user must press a key' : p.keyPress === false ? 'no key press' : p.confirmation === 1 || p.confirmation === 2 ? 'only from the firmware setup' : 'confirmation unknown';
-    return (PPI_NAMES[p.code] || 'Operation ' + p.code) + ' (' + who + ')';
+    return (PPI_NAMES[p.code] || 'Operation ' + p.code) + ' (' + (p.unverified ? 'unverified, ' : '') + who + ')';
 }
 
 // A note shown on every device tab while Windows has queued a TPM operation for
@@ -742,7 +744,13 @@ function tpmRequestNote(st) {
     var os = st.summary.bitlocker && st.summary.bitlocker.os;
     var blOn = os && ['Protected', 'Encrypting', 'RestartRequired', 'Suspended'].indexOf(os.state) >= 0;
     var items = [], head, cls;
-    if (p.op === 'clear') {
+    if (p.unverified) {
+        cls = 'warn';
+        head = 'Windows reports a pending TPM request on this device, but the report is unreliable.';
+        items.push('This device reports whichever TPM operation was asked about last, so there is probably nothing pending.');
+        items.push('BitLocker cannot be turned on from here, because the firmware may ask the user to press a key. Turn it on at the device itself.');
+        items.push('If a prompt to clear the TPM appears at startup, decline it.');
+    } else if (p.op === 'clear') {
         cls = 'bad';
         head = p.keyPress === true ? 'Windows has asked the firmware to clear the TPM. At ' + when + ' the screen will ask the user to press a key to confirm.'
             : p.keyPress === false ? 'Windows has asked the firmware to clear the TPM. The firmware may do it without asking at ' + when + ' (Restart, not Shut down: with Fast Startup a shutdown does not count).'
@@ -827,7 +835,8 @@ function readiness(snap, v) {
         var t = snap.tpm || {};
         if (t.present !== true) problems.push('No usable TPM.'); else if (t.ready !== true) problems.push('TPM not ready.');
         var sumTpm = snap.tpm && S.device && S.device.state && S.device.state.summary ? S.device.state.summary.tpm : null, pend = sumTpm && sumTpm.pending;
-        if (pend && pend.op === 'clear') problems.push('Windows has asked the firmware to clear the TPM. Resolve that first (see the note above), refresh, then enable.');
+        if (pend && pend.unverified && (pend.op === 'clear' || sumTpm.restartPending)) problems.push('Windows reports a TPM request that could not be verified (see the note above). Enable BitLocker on the device itself.');
+        else if (pend && pend.op === 'clear') problems.push('Windows has asked the firmware to clear the TPM. Resolve that first (see the note above), refresh, then enable.');
         else if (sumTpm ? sumTpm.restartPending : t.restartPending) problems.push('The TPM has a pending restart. Restart the device, refresh, then enable.');
         if (bl.policy && bl.policy.prebootAuthRequired) problems.push('Group Policy requires a startup PIN or key.');
         if (v.hasPrebootProtector) problems.push('The drive has a PIN, password or startup key protector.');
@@ -909,7 +918,7 @@ function renderTpm(body) {
         h('section', { class: 'es-section' }, h('h2', { text: 'TPM' }),
             t.error ? h('div', { class: 'es-note warn', text: t.error }) : null,
             fields([['Present', yesNo(t.present)], ['Version', tpmVersion(t.specVersion)], ['Ready', yesNo(t.ready)], ['Enabled', yesNo(t.enabled)], ['Activated', yesNo(t.activated)], ['Owned', yesNo(t.owned)],
-                ['Restart pending', yesNo(d.state.summary ? d.state.summary.tpm.restartPending : t.restartPending)], ['Pending firmware request', d.state.summary && d.state.summary.tpm.falseRequest ? 'None (Windows reports a false request on this device)' : tpmRequestText(d.state.summary && d.state.summary.tpm.pending)], ['Locked out', yesNo(t.lockedOut) + (t.lockoutCount ? ' (' + t.lockoutCount + ')' : '')], ['Auto-provisioning', t.autoProvisioning], ['Manufacturer', (t.manufacturerIdTxt || '') + ' ' + (t.manufacturerVersion || '')]]),
+                ['Restart pending', yesNo(d.state.summary ? d.state.summary.tpm.restartPending : t.restartPending)], ['Pending firmware request', d.state.summary && d.state.summary.tpm.falseRequest ? 'Ignored: this device reports whichever request was asked about last. If a prompt to clear the TPM appears at startup, decline it.' : tpmRequestText(d.state.summary && d.state.summary.tpm.pending)], ['Locked out', yesNo(t.lockedOut) + (t.lockoutCount ? ' (' + t.lockoutCount + ')' : '')], ['Auto-provisioning', t.autoProvisioning], ['Manufacturer', (t.manufacturerIdTxt || '') + ' ' + (t.manufacturerVersion || '')]]),
             h('div', { class: 'es-actions', style: 'margin-top:10px' },
                 d.can['tpm.initialize'] && t.present && !t.ready ? h('button', { class: 'es-btn primary', text: 'Initialize TPM', onclick: function () { runDeviceOp('tpm.initialize', {}, 'Initialize the TPM without clearing it. Recovery passwords for encrypted drives are escrowed first.'); } }) : null,
                 d.can['tpm.enableAutoProvisioning'] && t.present && t.autoProvisioning !== 'Enabled' ? h('button', { class: 'es-btn', text: 'Enable auto-provisioning', onclick: function () { runDeviceOp('tpm.enableAutoProvisioning', {}, 'Let Windows provision the TPM automatically.'); } }) : null),
@@ -1204,7 +1213,7 @@ function policyEditor(policy) {
     var methods = h('div', { class: 'es-pill-row' }, S.info.enableMethods.map(function (m) { var b = h('input', { type: 'checkbox', checked: p.bitlocker.allowedMethods.indexOf(m) >= 0, onchange: function () { p.bitlocker.allowedMethods = S.info.enableMethods.filter(function (x, i) { return methods.querySelectorAll('input')[i].checked; }); } }); return h('label', { class: 'es-check' }, b, words(m)); }));
     var enableMethod = h('select', { class: 'es-select', onchange: function () { p.bitlocker.enableMethod = enableMethod.value; } }, S.info.enableMethods.map(function (m) { return h('option', { value: m, text: words(m) }); }));
     enableMethod.value = p.bitlocker.enableMethod;
-    var mode = h('select', { class: 'es-select', onchange: function () { p.remediation.mode = mode.value; } }, h('option', { value: 'manual', text: 'Manual (report only)' }), h('option', { value: 'automatic', text: 'Automatic (selected actions)' }));
+    var mode = h('select', { class: 'es-select', onchange: function () { p.remediation.mode = mode.value; syncActions(); } }, h('option', { value: 'manual', text: 'Manual (report only)' }), h('option', { value: 'automatic', text: 'Automatic (selected actions)' }));
     mode.value = p.remediation.mode;
     var asrBox = h('div');
     function renderAsr() {
@@ -1217,7 +1226,17 @@ function policyEditor(policy) {
         });
     }
     renderAsr();
-    var labels = { escrowRecoveryKeys: 'Escrow missing recovery keys', updateSignatures: 'Update outdated Defender signatures', enableRealtime: 'Turn real-time protection back on', enableFirewallProfiles: 'Turn on disabled firewall profiles', applyAsr: 'Apply required ASR rules', enableBitLocker: 'Enable BitLocker on the OS drive (TPM-only)' };
+    var labels = { escrowRecoveryKeys: 'Save missing recovery keys to the vault', updateSignatures: 'Update outdated Defender signatures', enableRealtime: 'Turn real-time protection back on', enableFirewallProfiles: 'Turn on disabled firewall profiles', applyAsr: 'Apply required ASR rules', enableBitLocker: 'Enable BitLocker on the OS drive (TPM-only)' };
+    // In manual mode the ticks are kept but greyed out, because none of them runs.
+    var actionBoxes = h('div', null, S.info.remediationActions.map(function (a) { return cb(p.remediation.actions, a, labels[a] || a); }));
+    var manualNote = h('div', { class: 'es-note warn', text: 'These actions won\'t run until Mode is Automatic.' });
+    function syncActions() {
+        var manual = p.remediation.mode !== 'automatic';
+        manualNote.style.display = manual ? '' : 'none';
+        actionBoxes.style.opacity = manual ? '.5' : '';
+        actionBoxes.querySelectorAll('input').forEach(function (b) { b.disabled = manual; });
+    }
+    syncActions();
     append(root, [
         h('h3', { text: 'BitLocker' }), cb(p.bitlocker, 'requireOsProtected', 'OS drive must be protected'), cb(p.bitlocker, 'requireFixedProtected', 'Fixed data drives must be protected'),
         cb(p.bitlocker, 'requireKeyEscrow', 'Recovery keys must be escrowed and verified'), cb(p.bitlocker, 'requireTpmProtector', 'OS drive must use a TPM protector'),
@@ -1230,7 +1249,7 @@ function policyEditor(policy) {
         h('h3', { text: 'Windows Firewall' }), cb(p.firewall, 'requireAllProfiles', 'All profiles enabled'), cb(p.firewall, 'requireInboundBlock', 'Inbound blocked by default'),
         h('h3', { text: 'Remediation' }), h('div', { class: 'es-field' }, h('label', { text: 'Mode' }), mode),
         h('div', { class: 'es-note warn', text: 'Automatic remediation must also be allowed in Settings. Each action runs at most once a day per device.' }),
-        S.info.remediationActions.map(function (a) { return cb(p.remediation.actions, a, labels[a] || a); })
+        manualNote, actionBoxes
     ]);
     return { element: root, value: function () { return p; } };
 }

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.1 - 2026-12-18
+
+- A pending TPM request that the device reports unreliably is no longer shown as **clear pending (key press)**. If BitLocker is already on, it is ignored and the TPM tab says so. If BitLocker is off, the device shows **request unverified** and BitLocker still cannot be turned on from the plugin. Requests that pass the check are shown as before.
+- The policy editor greys out the remediation actions while **Mode** is Manual and says that they won't run. The ticks are kept for when Mode is set to Automatic.
+- The remediation action **Escrow missing recovery keys** is now called **Save missing recovery keys to the vault**. It works as before.
+
 ## 1.3.0 - 2026-12-18
 
 - New setting **Save recovery keys to Active Directory automatically**, off by default. After each collection, a domain-joined device whose Group Policy allows it ("Save BitLocker recovery information to AD DS") sends any recovery key that has not been saved yet. A saved key is not sent again; a new key, for example after a rotation, is. Without a reachable domain controller the device waits and is tried again at a later collection, at most once an hour. Other failures are tried again at most once a day.

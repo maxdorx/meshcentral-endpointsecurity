@@ -223,9 +223,9 @@ test('a pending TPM clear is reported with whether the user must press a key', (
     const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'views', 'endpointsecurity.handlebars'), 'utf8');
     const start = view.indexOf('var DEVICE_FILTERS'), end = view.indexOf('function cell(text, cls)');
     const { deviceFilterMatches } = new Function(view.slice(start, end) + '; return { deviceFilterMatches: deviceFilterMatches };')();
-    const row = (ppi) => {
+    const row = (ppi, encrypted) => {
         const raw = snapshot();
-        Object.assign(raw.bitlocker.volumes[0], { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, keyProtectors: [] });
+        Object.assign(raw.bitlocker.volumes[0], encrypted ? { conversionStatus: 1, protectionStatus: 1, encryptionPercentage: 100 } : { conversionStatus: 0, protectionStatus: 0, encryptionPercentage: 0, keyProtectors: [] });
         raw.tpm.restartPending = Boolean(ppi && ppi.request);
         if (ppi) raw.tpm.ppi = ppi;
         return { summary: normalize.summarize(normalize.normalizeCollect(raw)), keys: 0 };
@@ -233,7 +233,7 @@ test('a pending TPM clear is reported with whether the user must press a key', (
     assert.equal(row({ request: 0, transition: 2 }).summary.tpm.pending, null);
     assert.equal(row(null).summary.tpm.pending, null, 'older agents report nothing');
     const key = row({ request: 5, transition: 2, confirmation: 3 });
-    assert.deepEqual(key.summary.tpm.pending, { op: 'clear', code: 5, keyPress: true, confirmation: 3, transition: 2 });
+    assert.deepEqual(key.summary.tpm.pending, { op: 'clear', code: 5, unverified: false, keyPress: true, confirmation: 3, transition: 2 });
     assert.equal(deviceFilterMatches(key, 'tpm', 'clearkey'), true);
     assert.equal(deviceFilterMatches(key, 'tpm', 'clearsilent'), false);
     assert.equal(deviceFilterMatches(key, 'bitlocker', 'ready'), false);
@@ -253,9 +253,21 @@ test('a pending TPM clear is reported with whether the user must press a key', (
     assert.equal(deviceFilterMatches(fake, 'tpm', 'restart'), false);
     const fakeKey = row({ request: 5, transition: 2, confirmation: 3, unreliable: true });
     assert.equal(fakeKey.summary.tpm.falseRequest, false, 'key-press devices stay blocked');
-    assert.equal(deviceFilterMatches(fakeKey, 'tpm', 'clearkey'), true);
+    assert.equal(fakeKey.summary.tpm.pending.unverified, true);
+    assert.equal(deviceFilterMatches(fakeKey, 'tpm', 'unverified'), true);
+    assert.equal(deviceFilterMatches(fakeKey, 'tpm', 'clearkey'), false);
     assert.equal(deviceFilterMatches(fakeKey, 'bitlocker', 'ready'), false);
     const real = row({ request: 5, transition: 2, confirmation: 4, unreliable: false });
     assert.equal(real.summary.tpm.falseRequest, false);
     assert.equal(deviceFilterMatches(real, 'bitlocker', 'ready'), false);
+    // BitLocker is already on: an unreliable request is ignored, a real one is not.
+    const onFake = row({ request: 5, transition: 2, confirmation: 3, unreliable: true }, true);
+    assert.equal(onFake.summary.bitlocker.os.state, 'Protected');
+    assert.equal(onFake.summary.tpm.pending, null);
+    assert.equal(onFake.summary.tpm.restartPending, false);
+    assert.equal(onFake.summary.tpm.falseRequest, true);
+    assert.equal(deviceFilterMatches(onFake, 'tpm', 'ready2'), true);
+    const onReal = row({ request: 5, transition: 2, confirmation: 3, unreliable: false }, true);
+    assert.equal(onReal.summary.tpm.falseRequest, false);
+    assert.equal(deviceFilterMatches(onReal, 'tpm', 'clearkey'), true);
 });
