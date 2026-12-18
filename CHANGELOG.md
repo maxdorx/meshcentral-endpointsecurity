@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.2 - 2026-12-18
+
+- The BitLocker tab separates the state of the device from Group Policy. Policy settings are listed under **Set by Group Policy**, and only when a policy sets them. **Startup PIN** says whether the drive needs one.
+- **Windows RE** is now called **Windows recovery tools**. It says **Unknown** instead of **Disabled** when the status could not be read, for example on Windows in another language.
+
 ## 1.3.1 - 2026-12-18
 
 - A pending TPM request that the device reports unreliably is no longer shown as **clear pending (key press)**. If BitLocker is already on, it is ignored and the TPM tab says so. If BitLocker is off, the device shows **request unverified** and BitLocker still cannot be turned on from the plugin. Requests that pass the check are shown as before.

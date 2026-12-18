@@ -857,12 +857,37 @@ function adStatusCell(ad) {
     return h('span', null, badge(m[0], m[1]), last && (ad.status === 'failed' || ad.status === 'waiting') ? ' ' + last.error + ' (' + ago(last.triedAt) + ')' : '');
 }
 
+// reagentc prints translated text, so only its English status line or the path
+// of the recovery image (shown while it is on) is trusted. Otherwise: unknown.
+function recoveryToolsText(w) {
+    var raw = (w && w.raw) || '';
+    if (w && (w.enabled === true || /\\harddisk\d+\\partition\d+\\Recovery\\WindowsRE/i.test(raw))) return 'On';
+    if (/Windows RE status:\s*Disabled/i.test(raw)) return 'Off in Windows (not changed by this plugin)';
+    return 'Unknown';
+}
+
+// Whether the OS drive needs a PIN, password or key at startup, from the drive itself.
+function startupPinText(volumes) {
+    var os = (volumes || []).filter(function (v) { return v.volumeType === 'OperatingSystem'; })[0];
+    if (!os || os.conversion === 'FullyDecrypted') return null;
+    if (os.hasPrebootProtector) return 'Needed at startup';
+    return os.hasTpmProtector ? 'Not needed, unlocks automatically' : null;
+}
+
+// Only what Group Policy really sets; an empty list means it sets none of these.
+function bitLockerPolicyRows(pol) {
+    var methods = { 3: 'AES-CBC 128', 4: 'AES-CBC 256', 6: 'XTS-AES 128', 7: 'XTS-AES 256' };
+    return [pol.prebootAuthRequired ? ['Startup PIN or key', 'Required'] : null,
+        pol.osMethodPolicy ? ['Encryption method', methods[pol.osMethodPolicy] || String(pol.osMethodPolicy)] : null,
+        pol.requiresAdBackup ? ['AD backup', 'Required before BitLocker can be turned on'] : null].filter(Boolean);
+}
+
 function renderBitLocker(body) {
-    var d = S.device, snap = d.state.snapshot, bl = snap.bitlocker, pol = bl.policy || {};
+    var d = S.device, snap = d.state.snapshot, bl = snap.bitlocker, pol = bl.policy || {}, pin = startupPinText(bl.volumes), policyRows = bitLockerPolicyRows(pol);
     var info = h('section', { class: 'es-section' }, h('h2', { text: 'BitLocker' }),
-        fields([['Available', bl.available ? 'Yes' : (bl.reason || 'No')], ['Preboot authentication', pol.prebootAuthRequired ? 'Required by Group Policy' : 'Not required'],
-            ['Encryption method policy', pol.osMethodPolicy ? ({ 3: 'AES-CBC 128', 4: 'AES-CBC 256', 6: 'XTS-AES 128', 7: 'XTS-AES 256' }[pol.osMethodPolicy] || pol.osMethodPolicy) : 'Not configured'],
-            ['AD backup required', pol.requiresAdBackup ? 'Yes' : 'No'], ['Active Directory backup', adStatusCell(d.state.adBackup)], ['Windows RE', bl.winre ? (bl.winre.enabled ? 'Enabled' : 'Disabled') : '—']]),
+        fields([['Available', bl.available ? 'Yes' : (bl.reason || 'No')], pin ? ['Startup PIN', pin] : null,
+            ['Active Directory backup', adStatusCell(d.state.adBackup)], ['Windows recovery tools', recoveryToolsText(bl.winre)]]),
+        policyRows.length ? h('h3', { text: 'Set by Group Policy' }) : null, policyRows.length ? fields(policyRows) : null,
         d.can['bitlocker.escrow'] ? h('div', { class: 'es-actions', style: 'margin-top:10px' }, h('button', { class: 'es-btn', text: 'Escrow recovery keys', onclick: function () { runDeviceOp('bitlocker.escrow', {}, 'Back up all recovery passwords on this device to the server.'); } }),
             d.can['bitlocker.backupToAD'] && snap.platform.domainJoined ? h('button', { class: 'es-btn', text: 'Back up to Active Directory', onclick: function () { runDeviceOp('bitlocker.backupToAD', {}, 'Back up all recovery passwords to Active Directory.'); } }) : null) : null);
     body.appendChild(info);

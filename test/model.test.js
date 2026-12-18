@@ -271,3 +271,21 @@ test('a pending TPM clear is reported with whether the user must press a key', (
     assert.equal(onReal.summary.tpm.falseRequest, false);
     assert.equal(deviceFilterMatches(onReal, 'tpm', 'clearkey'), true);
 });
+
+test('the BitLocker tab lists only policies that are set and never guesses the recovery tools status', () => {
+    const view = require('fs').readFileSync(require('path').join(__dirname, '..', 'views', 'endpointsecurity.handlebars'), 'utf8');
+    const start = view.indexOf('function recoveryToolsText'), end = view.indexOf('function renderBitLocker(body)');
+    const f = new Function(view.slice(start, end) + '; return { tools: recoveryToolsText, pin: startupPinText, rows: bitLockerPolicyRows };')();
+    assert.equal(f.tools({ enabled: true, raw: 'Windows RE status: Enabled' }), 'On');
+    assert.match(f.tools({ enabled: false, raw: 'Windows RE status:         Disabled\r\n Windows RE location:' }), /^Off in Windows/);
+    assert.equal(f.tools({ enabled: false, raw: 'Statut : Active\r\n \\\\?\\GLOBALROOT\\device\\harddisk0\\partition4\\Recovery\\WindowsRE' }), 'On');
+    assert.equal(f.tools({ enabled: false, raw: 'REAGENTC.EXE: Operation failed: 5' }), 'Unknown');
+    assert.equal(f.tools({ error: 'x' }), 'Unknown');
+    assert.equal(f.tools(null), 'Unknown');
+    assert.deepEqual(f.rows({ configured: true, prebootAuthRequired: false, requiresAdBackup: false, osMethodPolicy: null }), []);
+    assert.deepEqual(f.rows({ prebootAuthRequired: true, requiresAdBackup: true, osMethodPolicy: 7 }).map((r) => r[0]), ['Startup PIN or key', 'Encryption method', 'AD backup']);
+    const os = (o) => [Object.assign({ volumeType: 'OperatingSystem', conversion: 'FullyEncrypted' }, o)];
+    assert.match(f.pin(os({ hasTpmProtector: true })), /^Not needed/);
+    assert.equal(f.pin(os({ hasTpmProtector: true, hasPrebootProtector: true })), 'Needed at startup');
+    assert.equal(f.pin(os({ conversion: 'FullyDecrypted' })), null);
+});
