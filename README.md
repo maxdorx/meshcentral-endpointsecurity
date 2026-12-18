@@ -105,7 +105,7 @@ Every change is written to the plugin audit log and to the device's MeshCentral 
 - Recovery passwords are encrypted with AES-256-GCM and stored in the MeshCentral database. The decryption key is in a separate key file, so a copy of the database alone does not expose any keys.
 - **Escrow verified:** the key was stored, read back, decrypted and matched what the device reported. **Device verified:** the device confirmed that the protector has that password.
 - Before enabling BitLocker, rotating a recovery password or initializing the TPM, a recovery password for each affected drive is escrowed and device verified. If that fails, nothing is changed.
-- Keys are never deleted. Rotated or removed protectors stay in the history, and devices deleted from MeshCentral keep their keys. Full administrators can reveal keys for devices whose device group was deleted.
+- Keys are never deleted. Rotated or removed protectors stay in the history, and devices deleted from MeshCentral keep their keys. Full administrators can reveal keys for devices whose device group was deleted. **Remove from list** on a deleted device also keeps its keys.
 - Help desk lookup: search **Recovery keys** for the 8-character key ID shown on the BitLocker recovery screen.
 - Every reveal is audited (unless audit logging is turned off). Each user can reveal at most 30 keys per hour.
 - MeshCentral 1.3 itself collects recovery passwords in plain text as part of device information. The plugin imports them, which helps with devices that never come back online. It cannot change how MeshCentral stores them.

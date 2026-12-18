@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 - 2026-12-18
+
+- Devices deleted from MeshCentral can be taken off the Security list: open the device and select **Remove from list** (full server administrators only). Its status, exceptions and queued operations are deleted. Recovery keys and audit entries are kept, and the keys can still be found under **Recovery keys**.
+
 ## 1.1.9 - 2026-12-18
 
 - Revealing a recovery key now needs only the **View BitLocker recovery keys** permission on a device the user can access. It no longer needs full rights on the device group. The permission is still denied by default, reveals are still limited to 30 an hour and audited, and keys of deleted device groups stay limited to full server administrators. **Before upgrading, check who has this permission:** users who had it without full rights can now reveal keys.

@@ -214,6 +214,26 @@ test('recovery key reveal requires the permission and access to the device, and 
     assert.ok(h.events.some((e) => /Reveal recovery key \(success\)/.test(e.msg)), 'mirrored into the MeshCentral device event log');
 });
 
+test('a device deleted from MeshCentral can be removed from the list, keeping its keys', async () => {
+    const h = await setup();
+    h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'refresh', params: {} });
+    await h.call(siteAdmin, { pluginaction: 'operation', nodeid: NODE, op: 'bitlocker.escrow', params: {} });
+    h.rights.set(`${siteAdmin._id}|${MESH}`, ADMIN);
+    h.rights.set(`${helpdesk._id}|${MESH}`, ADMIN);
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE })).can.forget, false);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'device.forget', nodeid: NODE }), /still exists/);
+    h.db.docs.delete(NODE);
+    h.setOffline(NODE);
+    await assert.rejects(h.call(helpdesk, { pluginaction: 'device.forget', nodeid: NODE }), /administrator/);
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'device', nodeid: NODE })).can.forget, true);
+    await h.call(siteAdmin, { pluginaction: 'device.forget', nodeid: NODE });
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'dashboard' })).rows.some((r) => r.nodeid === NODE), false);
+    const found = await h.call(siteAdmin, { pluginaction: 'keys.search', query: '11111111' });
+    assert.equal((await h.call(siteAdmin, { pluginaction: 'keys.reveal', keyId: found.keys[0].id })).password, VALID_PASSWORDS[1]);
+    assert.ok(Array.from(h.db.docs.values()).some((d) => d.type === 'esaudit' && d.action === 'device.forget'));
+});
+
 test('keys stay available after the device is deleted from MeshCentral', async () => {
     const h = await setup();
     h.addNode(NODE, MESH, createDevice({ protectors: [{ id: '{11111111-2222-3333-4444-555555555555}', type: 'RecoveryPassword', password: VALID_PASSWORDS[1] }] }));

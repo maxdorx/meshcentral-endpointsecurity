@@ -682,11 +682,20 @@ function deviceTabs() {
     return [{ id: 'overview', label: 'Overview' }, { id: 'bitlocker', label: 'BitLocker' }, { id: 'tpm', label: 'TPM & Secure Boot' }, { id: 'defender', label: 'Defender' }, { id: 'firewall', label: 'Firewall' }, { id: 'keys', label: 'Recovery keys' }, { id: 'history', label: 'History' }];
 }
 
+function forgetDevice(dev) {
+    dialog({ title: 'Remove ' + (dev.name || 'device') + ' from the list', body: h('p', { text: 'This device was deleted from MeshCentral. Its security status and exceptions are deleted here. Its recovery keys are kept and can still be found under Recovery keys.' }),
+        actions: [{ label: 'Cancel', value: null }, { label: 'Remove from list', kind: 'danger', value: true }] }).then(function (r) {
+        if (!r) return;
+        return request('device.forget', { nodeid: dev.nodeid }, { busy: 'Removing…' }).then(function () { toast('Removed from the list.'); showDashboard('devices'); });
+    }).catch(fail);
+}
+
 function renderDevice() {
     var d = S.device, dev = d.device, st = d.state;
     var actions = [];
     if (boot.mode !== 'device') actions.push(h('button', { class: 'es-btn', text: '← All devices', onclick: function () { showDashboard('devices'); } }));
     if (d.can.refresh) actions.push(h('button', { class: 'es-btn primary', text: 'Refresh now', onclick: function () { runDeviceOp('refresh', {}, ''); } }));
+    if (d.can.forget) actions.push(h('button', { class: 'es-btn danger', text: 'Remove from list', onclick: function () { forgetDevice(dev); } }));
     var subtitle = dev.meshName + ' · ' + (dev.removed ? 'Removed from MeshCentral' : (dev.online ? 'Online' : 'Offline')) + ' · Collected ' + ago(st && st.collectedAt);
     setHeader(boot.mode === 'device' ? null : (dev.name || dev.nodeid), subtitle, actions);
     setTabs(deviceTabs(), S.deviceTab, function (t) { S.deviceTab = t; renderDevice(); });
