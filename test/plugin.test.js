@@ -83,6 +83,30 @@ test('browser-side exports are self-contained (they are serialized into the web 
     }
 });
 
+test('the device tab is registered only for devices classified as Windows', () => {
+    const handler = fakePluginHandler();
+    handler.parent.meshAgentsArchitectureNumbers = { 4: { platform: 'win32' }, 6: { platform: 'linux' }, 29: { platform: 'osx' } };
+    const plugin = require('../endpointsecurity').endpointsecurity(handler);
+    const nodes = {
+        windows: { agent: { id: 4 } },
+        linux: { agent: { id: 6 }, osdesc: 'Windows' },
+        mac: { agent: { id: 29 } },
+        fallback: { osdesc: 'Microsoft Windows 11 Pro' },
+        unknown: { agent: { id: 999 } }
+    };
+    const tabs = [];
+    const browserHandler = {
+        endpointsecurity: { deviceAgentPlatform: new Function(`return (${plugin.deviceAgentPlatform.toString()});`)() },
+        registerPluginTab: (tab) => tabs.push(tab.tabId)
+    };
+    const refresh = new Function('pluginHandler', 'getNodeFromId', 'document', `return (${plugin.onDeviceRefreshEnd.toString()});`)(
+        browserHandler, (id) => nodes[id], { getElementById: () => null }
+    );
+    for (const id of Object.keys(nodes)) refresh(id);
+    refresh('missing');
+    assert.deepEqual(tabs, ['pluginEndpointSecurity', 'pluginEndpointSecurity']);
+});
+
 test('serveraction routes agent results to the bridge and answers browsers', async () => {
     const handler = fakePluginHandler();
     const plugin = require('../endpointsecurity').endpointsecurity(handler);
@@ -102,7 +126,13 @@ test('serveraction routes agent results to the bridge and answers browsers', asy
 });
 
 test('the page refuses users without view permission and validates the node id', async () => {
-    const plugin = require('../endpointsecurity').endpointsecurity(fakePluginHandler());
+    const handler = fakePluginHandler();
+    handler.parent.webserver.GetNodeRights = () => 0x8;
+    handler.parent.meshAgentsArchitectureNumbers = { 4: { platform: 'win32' }, 6: { platform: 'linux' } };
+    for (const [id, agentId] of [['node//pc1', 4], ['node//linux', 6]]) {
+        handler.parent.db.docs.set(id, { _id: id, type: 'node', domain: '', meshid: 'mesh//group', agent: { id: agentId } });
+    }
+    const plugin = require('../endpointsecurity').endpointsecurity(handler);
     function run(user, query) {
         return new Promise((resolve) => {
             const res = { status: null, rendered: null, set() {}, sendStatus(code) { this.status = code; resolve(this); }, render(view, data) { this.rendered = { view, data }; resolve(this); } };
@@ -113,6 +143,7 @@ test('the page refuses users without view permission and validates the node id',
     const ok = await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node//pc1' });
     assert.equal(ok.rendered.view, 'endpointsecurity');
     assert.match(ok.rendered.data.boot, /"mode":"device"/);
+    assert.equal((await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node//linux' })).status, 404);
     assert.equal((await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node/otherdomain/pc1' })).status, 400);
     const injected = await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, {});
     assert.equal(injected.rendered.data.boot.includes('<'), false);

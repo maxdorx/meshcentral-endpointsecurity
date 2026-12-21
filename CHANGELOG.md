@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.3 - 2026-12-21
+
+- Endpoint Security lists only Windows devices. Dashboard totals, compliance filters and CSV exports use that Windows inventory.
+- The Security tab appears only on Windows device pages. Endpoint Security skips non-Windows devices during refreshes and bulk operations.
+
 ## 1.3.2 - 2026-12-18
 
 - The BitLocker tab separates the state of the device from Group Policy. Policy settings are listed under **Set by Group Policy**, and only when a policy sets them. **Startup PIN** says whether the drive needs one.

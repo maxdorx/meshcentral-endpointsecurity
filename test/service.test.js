@@ -326,6 +326,36 @@ test('device rights and domains isolate data', async () => {
     await assert.rejects(h.call(helpdesk, { pluginaction: 'device', nodeid: NODE }), /not accessible/);
 });
 
+test('non-Windows devices are excluded from inventory, reports, and refreshes', async () => {
+    const otherGroup = 'mesh//g2';
+    const h = await setup({ meshes: [MESH, otherGroup] });
+    const linux = 'node//linux';
+    const device = createDevice();
+    h.addNode(NODE, MESH, createDevice());
+    h.addNode(linux, otherGroup, device, { platform: 'other' });
+    const store = h.service._internal.store;
+    await store.set({ _id: store.ids.state('', linux), type: 'esstate', domain: '', nodeid: linux, meshid: otherGroup, nodeName: 'linux', platform: 'other' });
+    await store.set({ _id: 'esaudit//linux', type: 'esaudit', domain: '', nodeid: linux, meshid: otherGroup, nodeName: 'linux', time: Date.now(), action: 'refresh' });
+
+    const dashboard = await h.call(siteAdmin, { pluginaction: 'dashboard' });
+    assert.deepEqual(dashboard.rows.map((r) => r.nodeid), [NODE]);
+    assert.deepEqual(dashboard.meshes.map((m) => m.id), [MESH]);
+    const report = await h.call(siteAdmin, { pluginaction: 'report', kind: 'compliance' });
+    assert.doesNotMatch(report.csv, /linux/);
+    const audit = await h.call(siteAdmin, { pluginaction: 'audit' });
+    assert.equal(audit.entries.some((entry) => entry.nodeid === linux), false);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'device', nodeid: linux }), { code: 'unsupported-platform' });
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'operation', nodeid: linux, op: 'refresh' }), { code: 'unsupported-platform' });
+    const bulk = await h.call(siteAdmin, { pluginaction: 'bulk', nodeids: [linux], op: 'refresh' });
+    assert.equal(bulk.accepted, 0);
+    assert.equal(bulk.refused[0].nodeid, linux);
+    assert.equal(device.calls.length, 0);
+
+    h.db.docs.delete(linux);
+    assert.deepEqual((await h.call(siteAdmin, { pluginaction: 'dashboard' })).rows.map((r) => r.nodeid), [NODE]);
+    await assert.rejects(h.call(siteAdmin, { pluginaction: 'device', nodeid: linux }), /not accessible/);
+});
+
 test('management needs the plugin permission and remote-command device rights', async () => {
     const h = await setup();
     const device = createDevice();

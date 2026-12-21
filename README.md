@@ -53,7 +53,7 @@ Screenshots show demo data.
   "settings": { "plugins": { "enabled": true } }
   ```
 
-- **Managed devices:** Windows 10/11 Pro, Enterprise or Education, or Windows Server 2016 and newer, running the Windows MeshAgent as a service. Windows Server needs the BitLocker feature installed. Other platforms show as unsupported.
+- **Managed devices:** Windows 10/11 Pro, Enterprise or Education, or Windows Server 2016 and newer, running the Windows MeshAgent as a service. Windows Server needs the BitLocker feature installed. Endpoint Security lists only Windows devices.
 
 ## Installation
 

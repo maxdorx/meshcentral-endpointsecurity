@@ -193,7 +193,7 @@ function ago(v) {
 function yesNo(v) { return v === true ? 'Yes' : v === false ? 'No' : '—'; }
 function badge(kind, label) { return h('span', { class: 'es-badge ' + kind, text: label }); }
 function statusBadge(status) {
-    var map = { compliant: ['ok', 'Compliant'], noncompliant: ['bad', 'Non-compliant'], unknown: ['warn', 'Unknown'], unsupported: ['none', 'Not Windows'], removed: ['none', 'Removed'],
+    var map = { compliant: ['ok', 'Compliant'], noncompliant: ['bad', 'Non-compliant'], unknown: ['warn', 'Unknown'], removed: ['none', 'Removed'],
         pass: ['ok', 'Pass'], fail: ['bad', 'Fail'], na: ['none', 'N/A'], exempt: ['info', 'Exempt'] };
     var m = map[status] || ['none', status || '—'];
     return badge(m[0], m[1]);
@@ -614,10 +614,10 @@ function renderDevices(body) {
                     h('td', null, h('div', { style: 'font-weight:bold', text: r.name || r.nodeid }), h('div', { class: 'es-muted', style: 'font-size:.88em', text: r.meshName })),
                     h('td', null, r.removed ? badge('none', 'Removed') : badge(r.online ? 'ok' : 'none', r.online ? 'Online' : 'Offline')),
                     h('td', null, statusBadge(r.overall), r.lastError ? h('div', { class: 'es-muted', style: 'font-size:.88em', title: r.lastError.message, text: 'Last attempt failed' }) : null, r.queued ? h('div', { class: 'es-muted', style: 'font-size:.88em', text: r.queued + ' queued' }) : null),
-                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'bitlocker') : '—'),
-                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'tpm') : '—'),
-                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'defender') : '—'),
-                    h('td', null, r.platform === 'windows' ? areaBadge(r, 'firewall') : '—'),
+                    h('td', null, areaBadge(r, 'bitlocker')),
+                    h('td', null, areaBadge(r, 'tpm')),
+                    h('td', null, areaBadge(r, 'defender')),
+                    h('td', null, areaBadge(r, 'firewall')),
                     cell(r.keys ? String(r.keys) : '—'),
                     h('td', { title: fmtDate(r.collectedAt), class: 'es-collected' + (r.stale ? ' es-muted' : ''), 'data-ago': ago(r.collectedAt), text: S.refreshing[r.nodeid] ? 'Refreshing…' : ago(r.collectedAt) }));
             })));
@@ -708,7 +708,6 @@ function renderDevice() {
     setHeader(boot.mode === 'device' ? null : (dev.name || dev.nodeid), subtitle, actions);
     setTabs(deviceTabs(), S.deviceTab, function (t) { S.deviceTab = t; renderDevice(); });
     var body = clear($('esBody'));
-    if (dev.platform !== 'windows') { body.appendChild(h('div', { class: 'es-empty', text: 'Only Windows devices are supported. This device runs ' + (dev.osdesc || 'an unknown OS') + '.' })); return; }
     if (st && st.lastError) body.appendChild(h('div', { class: 'es-note warn', text: 'Last collection failed (' + ago(st.lastError.at) + '): ' + st.lastError.message }));
     if (!st || !st.snapshot) {
         body.appendChild(h('div', { class: 'es-empty' }, h('p', { text: 'No data collected yet.' }), d.can.refresh && dev.online ? h('button', { class: 'es-btn primary', text: 'Collect now', onclick: function () { runDeviceOp('refresh', {}, ''); } }) : null));

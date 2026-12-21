@@ -1,6 +1,6 @@
 {
   "name": "meshcentral-endpointsecurity",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "private": true,
   "description": "Endpoint security management plugin for MeshCentral: BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall",
   "author": "maxdorx",

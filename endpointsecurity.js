@@ -7,7 +7,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
     const C = require('./lib/constants');
     const U = require('./lib/util');
     const manifest = require('./config.json');
-    const { createService, createHost } = require('./lib/service');
+    const { createService, createHost, agentPlatform } = require('./lib/service');
     const plugin = {};
 
     function log(message) { console.log(`[endpointsecurity] ${message}`); }
@@ -20,8 +20,9 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
     }
     registerPermissions();
 
+    const host = createHost(pluginHandler);
     const service = createService({
-        host: createHost(pluginHandler),
+        host,
         version: manifest.version,
         log,
         isActive: () => !pluginHandler.plugins || !pluginHandler.plugins[C.PLUGIN] || pluginHandler.plugins[C.PLUGIN] === plugin
@@ -59,10 +60,17 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
 
     plugin.handleAdminReq = function handleAdminReq(req, res, user) {
         const domain = user ? user.domain : null;
-        Promise.resolve(createHost(pluginHandler).permissions(user, {})).then((check) => {
+        host.permissions(user, {}).then(async (check) => {
             if (!user || !check('can_view')) return res.sendStatus(403);
             const nodeid = U.text(req.query.nodeid, 160);
             if (nodeid && !U.isNodeId(nodeid, domain)) return res.sendStatus(400);
+            if (nodeid) {
+                try { await service.authorizeDeviceView(user, domain, nodeid); }
+                catch (error) {
+                    if (error.userError) return res.sendStatus(404);
+                    throw error;
+                }
+            }
             res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
             res.render('endpointsecurity', { layout: false, boot: U.safeJsonForHtml({ mode: nodeid ? 'device' : 'dashboard', nodeid, version: manifest.version }) });
         }).catch((error) => {
@@ -294,7 +302,20 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         }
     };
 
+    // MeshCentral rebuilds the device tabs synchronously. Serialize just the
+    // platform fields from its agent table and reuse the server's classifier.
+    plugin.deviceAgentPlatform = host.agentPlatform;
+    plugin.deviceAgentPlatform.toString = function () {
+        const table = pluginHandler.parent.meshAgentsArchitectureNumbers || {};
+        const platforms = Object.fromEntries(Object.entries(table)
+            .filter(([, agent]) => agent && agent.platform)
+            .map(([id, agent]) => [id, { platform: agent.platform }]));
+        return `function (node) { return (${agentPlatform.toString()})(node, ${JSON.stringify(platforms)}); }`;
+    };
+
     plugin.onDeviceRefreshEnd = function onDeviceRefreshEnd(nodeid) {
+        var node = typeof getNodeFromId === 'function' ? getNodeFromId(nodeid) : null;
+        if (pluginHandler.endpointsecurity.deviceAgentPlatform(node) !== 'windows') return;
         pluginHandler.registerPluginTab({ tabId: 'pluginEndpointSecurity', tabTitle: 'Security' });
         var panel = document.getElementById('pluginEndpointSecurity');
         if (!panel) return;
@@ -339,6 +360,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
         'fitSecurityFrame',
         'openSecurity',
         'goPageStart',
+        'deviceAgentPlatform',
         'onDeviceRefreshEnd',
         'receiveMessage'
     ];
