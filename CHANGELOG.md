@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.4 - 2026-12-22
+
+- The Security tab and dashboard no longer fail to load, with "Failed to lookup view" in the server log, when another plugin's page is requested at the same moment, for example when a device page opens with both the Security and Inventory tabs.
+
 ## 1.3.3 - 2026-12-21
 
 - Endpoint Security lists only Windows devices. Dashboard totals, compliance filters and CSV exports use that Windows inventory.

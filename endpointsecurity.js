@@ -4,10 +4,14 @@
 // Copyright maxdorx and contributors. Licensed under the Apache License 2.0.
 
 module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler) {
+    const path = require('path');
     const C = require('./lib/constants');
     const U = require('./lib/util');
     const manifest = require('./config.json');
     const { createService, createHost, agentPlatform } = require('./lib/service');
+    // Absolute, because MeshCentral changes Express's global view folder on every
+    // plugin page request, possibly while this plugin is awaiting its checks.
+    const PAGE_VIEW = path.join(__dirname, 'views', 'endpointsecurity');
     const plugin = {};
 
     function log(message) { console.log(`[endpointsecurity] ${message}`); }
@@ -72,7 +76,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
                 }
             }
             res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-            res.render('endpointsecurity', { layout: false, boot: U.safeJsonForHtml({ mode: nodeid ? 'device' : 'dashboard', nodeid, version: manifest.version }) });
+            res.render(PAGE_VIEW, { layout: false, boot: U.safeJsonForHtml({ mode: nodeid ? 'device' : 'dashboard', nodeid, version: manifest.version }) });
         }).catch((error) => {
             log(`Unable to render the page: ${error.stack || error}`);
             res.sendStatus(500);

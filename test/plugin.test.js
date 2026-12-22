@@ -141,12 +141,32 @@ test('the page refuses users without view permission and validates the node id',
     }
     assert.equal((await run({ _id: 'user//x', domain: '', allowed: [] })).status, 403);
     const ok = await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node//pc1' });
-    assert.equal(ok.rendered.view, 'endpointsecurity');
+    assert.equal(ok.rendered.view, path.join(root, 'views', 'endpointsecurity'));
     assert.match(ok.rendered.data.boot, /"mode":"device"/);
     assert.equal((await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node//linux' })).status, 404);
     assert.equal((await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, { nodeid: 'node/otherdomain/pc1' })).status, 400);
     const injected = await run({ _id: 'user//y', domain: '', allowed: ['can_view'] }, {});
     assert.equal(injected.rendered.data.boot.includes('<'), false);
+});
+
+test('the page renders its own view when another plugin page is requested at the same time', async () => {
+    // MeshCentral points Express's one global "views" folder at the requested
+    // plugin before each call, so it can change while this plugin awaits its
+    // permission and device checks. Resolve names as Express's View.lookup does.
+    const handler = fakePluginHandler();
+    handler.parent.webserver.GetNodeRights = () => 0x8;
+    handler.parent.meshAgentsArchitectureNumbers = { 4: { platform: 'win32' } };
+    handler.parent.db.docs.set('node//pc1', { _id: 'node//pc1', type: 'node', domain: '', meshid: 'mesh//group', agent: { id: 4 } });
+    const plugin = require('../endpointsecurity').endpointsecurity(handler);
+    for (const query of [{}, { nodeid: 'node//pc1' }]) {
+        let views = path.join(root, 'views');
+        const file = await new Promise((resolve, reject) => {
+            const res = { set() {}, sendStatus(code) { reject(new Error(`status ${code}`)); }, render(name) { resolve(path.resolve(views, `${name}.handlebars`)); } };
+            plugin.handleAdminReq({ query }, res, { _id: 'user//y', domain: '', allowed: ['can_view'] });
+            views = path.join(root, '..', 'inventory', 'views');
+        });
+        assert.equal(file, path.join(root, 'views', 'endpointsecurity.handlebars'));
+    }
 });
 
 test('view template has no stray Handlebars expressions and its script parses', () => {
