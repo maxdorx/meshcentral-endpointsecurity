@@ -156,7 +156,8 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
                 item.removeAttribute('data-target');
                 item.removeAttribute('onmouseup');
                 item.removeAttribute('onkeypress');
-                item.innerHTML = '<i class="fa-solid fa-shield-halved me-2"></i>';
+                // The classic UI has no icon font.
+                item.innerHTML = document.getElementById('theme-stylesheet') ? '<i class="fa-solid fa-shield-halved me-2"></i>' : '<svg viewBox="0 0 24 24" width="38" height="38" style="margin:18px" fill="#2f7ed8" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.6 8 11z"/><path opacity=".55" d="m12 2 8 3v6c0 5-3.4 9.6-8 11z"/></svg>';
                 item.onclick = function (event) { if (event) event.preventDefault(); return pluginHandler.endpointsecurity.openSecurity(); };
                 devices.parentNode.insertBefore(item, devices.nextSibling);
             }
@@ -165,8 +166,8 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
 
     // Security is shown in MeshCentral's plugin page (43). While it is open,
     // the page looks like a top-level page: its own menu entry selected, no
-    // "My Server Plugins" header, back button or My Server sub-menu, and a
-    // heading styled like "My Devices". This is done with a class on <body>
+    // "My Server Plugins" header, back button or My Server sub-menu. The page
+    // in the frame shows the heading. This is done with a class on <body>
     // and one stylesheet, never by editing MeshCentral's elements, because
     // other plugins on page 43 save and restore those elements' styles.
     plugin.setPageChrome = function setPageChrome(enabled) {
@@ -176,16 +177,8 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
             var style = document.createElement('style');
             style.id = 'EndpointSecurityHostStyle';
             style.textContent = 'body.endpointsecurity-page #p43 > h1:not([id$="Title"]), body.endpointsecurity-page #p43BackButton, body.endpointsecurity-page #ServerSubMenuSpan { display: none !important; }' +
-                ' body:not(.endpointsecurity-page) #EndpointSecuritySubMenuSpan, body:not(.endpointsecurity-page) #p43EndpointSecurityTitle { display: none !important; } #EndpointSecuritySubMenuSpan td.topbar_td { padding-left: 8px; padding-right: 8px; }';
+                ' body:not(.endpointsecurity-page) #EndpointSecuritySubMenuSpan { display: none !important; } #EndpointSecuritySubMenuSpan td.topbar_td { padding-left: 8px; padding-right: 8px; }';
             document.head.appendChild(style);
-        }
-        if (!document.getElementById('p43EndpointSecurityTitle')) {
-            var modern = Boolean(document.getElementById('theme-stylesheet'));
-            var title = document.createElement(modern ? 'div' : 'h1');
-            title.id = 'p43EndpointSecurityTitle';
-            if (modern) title.className = 'fs-4 fw-bold';
-            title.textContent = 'Security';
-            page.insertBefore(title, document.getElementById('p43iframe'));
         }
         document.body.classList.toggle('endpointsecurity-page', enabled === true);
         if (!enabled) return;

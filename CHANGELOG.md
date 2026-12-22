@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.9 - 2026-12-23
+
+- **Bulk action**, **Run on selected**, **Refresh** and **Export CSV** moved up next to the page title, so the toolbar fits on one line.
+- The chosen bulk action stays selected when the list refreshes.
+- The Security icon in the side menu was blank in the classic interface.
+- README and operations guide: updated features and screenshots.
+
 ## 1.3.8 - 2026-12-23
 
 - The device, recovery key and audit lists show 25 rows at a time, with **Previous**, **Next** and a choice of 10, 25, 50 or 100 per page.

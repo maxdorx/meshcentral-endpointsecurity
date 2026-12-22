@@ -10,10 +10,12 @@
 
 ## Daily use
 
-- **Dashboard cards** filter the device list: compliant, non-compliant, unknown, no recent data, BitLocker off, real-time off, firewall off.
+- **Lists** show 25 rows at a time. Choose 10, 25, 50 or 100 per page. The search box, **Filters** and the boxes above the list can be combined.
+- **Boxes above the device list** filter it: compliant, non-compliant, unknown, no recent data, BitLocker off, real-time off, firewall off.
 - **Device → Overview** lists every compliance check and its result. Users who manage policies can add an exception with an optional expiry.
 - **Offline devices** show their last known state and when it was collected. These operations can be queued: refresh, escrow, resume, signature update, scan, remove threats and AD backup. They run when the device reconnects, after the requester's rights are checked again, and expire after seven days by default. Other operations need the device online.
-- **Bulk actions** run on up to 500 devices, eight at a time, with progress for each device. Disabling BitLocker, editing or deleting firewall rules, and enabling BitLocker on a single drive are not available as bulk actions. For bulk encryption, use **Enable BitLocker on the OS drive**.
+- **Bulk actions** are next to the page title. The checkbox in the table header selects the devices on the current page, and **Select all** adds the rest of the filtered list. Devices hidden by a filter are removed from the selection.
+- Bulk actions run on up to 500 devices, eight at a time, with progress for each device. Disabling BitLocker, editing or deleting firewall rules, and enabling BitLocker on a single drive are not available as bulk actions. For bulk encryption, use **Enable BitLocker on the OS drive**.
 
 ## Help desk: a user is at the BitLocker recovery screen
 

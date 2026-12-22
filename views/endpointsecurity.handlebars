@@ -68,6 +68,10 @@ html, body { height: 100%; overflow: hidden; }
 html body { margin: 0; padding: 0; width: auto; min-width: 0; background: transparent; }
 .es-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .es-header { display: flex; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.es-page { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.es-page .es-page-title { margin: 0; }
+html.es-modern .es-page .es-page-title { background: none; }
+.es-page .es-bulk { width: 190px; }
 .es-title { margin: 0; }
 html.es-classic .es-title { font-size: 1.25em; font-weight: bold; }
 
@@ -124,7 +128,6 @@ html.es-classic .es-note.warningbox, html.es-classic .es-note.warningbox * { col
 .es-check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .es-check input { margin: 0; }
 .es-toolbar > .form-control, .es-toolbar > .form-select { width: auto; }
-.es-toolbar > .es-bulk { width: 190px; }
 .es-pager { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .es-pager > .form-select { width: auto; }
 .es-toolbar[hidden] { display: none; }
@@ -151,6 +154,10 @@ html.es-classic .es-progress { display: none; }
 </head>
 <body>
 <div class="es-shell" id="esRoot" aria-busy="false">
+    <div class="es-page es-hidden" id="esPage">
+        <h1 class="es-page-title" id="esPageTitle">Security</h1>
+        <div class="es-actions" id="esPageActions"></div>
+    </div>
     <div class="es-header es-hidden" id="esHeader">
         <div>
             <div class="es-title es-hidden" id="esTitle" role="heading" aria-level="2"></div>
@@ -169,7 +176,7 @@ html.es-classic .es-progress { display: none; }
 'use strict';
 var boot = window.ES_BOOT || {};
 var S = {
-    info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {}, pages: {}, pageSize: 25,
+    info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {}, pages: {}, pageSize: 25, bulkOp: '',
     filter: { mesh: '', search: '', status: '', agent: '', bitlocker: '', tpm: '', secureboot: '', defender: '', firewall: '', keys: '', ad: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
 };
 // 'modern' (default3, Bootstrap) or 'classic' (default, style.css), from the page around this frame.
@@ -215,6 +222,7 @@ function nativeClass(value, tag, type, ui) {
         if (has('es-tab')) add.push('nav-link');
         if (has('es-muted') || has('es-sub') || has('es-empty') || has('es-label')) add.push('text-body-secondary');
         if (has('es-title')) add.push('h5 mb-0');
+        if (has('es-page-title')) add.push('fs-4 fw-bold');
         if (has('es-toolbar')) add.push('bg-body-tertiary px-1');
         if (has('es-modal-backdrop')) add.push('modal');
         if (has('es-modal')) add.push('modal-content');
@@ -452,10 +460,12 @@ function runDeviceOp(op, params, summary, extraBody) {
 }
 
 // ---------- header / tabs ----------
-// MeshCentral already shows the page name (and, in a device's Security tab,
-// the device name), so the plugin shows a title only for a device opened from
-// the Security page.
+// The Security page starts with its name and, on the right, the actions of the
+// current section. A device's Security tab has neither: MeshCentral shows the
+// device name there. A device opened from the Security page gets its own title.
 function setHeader(title, subtitle, actions) {
+    $('esPage').classList.toggle('es-hidden', boot.mode === 'device');
+    clear($('esPageActions'));
     $('esTitle').textContent = title || ''; $('esSubtitle').textContent = subtitle || '';
     $('esTitle').classList.toggle('es-hidden', !title); $('esSubtitle').classList.toggle('es-hidden', !subtitle);
     $('esHeader').classList.toggle('es-hidden', !title && !subtitle && !(actions && actions.length));
@@ -692,11 +702,14 @@ function renderDevices(body) {
     var visible = function () { return rows.filter(rowMatches); };
     var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
     var bulkSelect = h('select', { class: 'es-select es-bulk', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
-    var toolbar = h('div', { class: 'es-toolbar' }, search, mesh, agent, filters, h('span', { class: 'es-spacer' }),
+    bulkSelect.value = S.bulkOp;
+    if (bulkSelect.selectedIndex < 0) bulkSelect.value = '';
+    bulkSelect.addEventListener('change', function () { S.bulkOp = bulkSelect.value; });
+    append(clear($('esPageActions')), [
         can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
         h('button', { class: 'es-btn', text: 'Refresh', title: 'Reload the list from the server', onclick: function () { loadDashboard(body); } }),
-        h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }), pages.element);
-    body.appendChild(toolbar);
+        h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } })]);
+    body.appendChild(h('div', { class: 'es-toolbar' }, search, mesh, agent, filters, h('span', { class: 'es-spacer' }), pages.element));
     if (active.length) body.appendChild(h('div', { class: 'es-toolbar', id: 'esActiveFilters' }, active.map(function (def) {
         var label = filterName(def) + ': ' + def[2].filter(function (o) { return o[0] === S.filter[def[0]]; })[0][1];
         return h('button', { class: 'es-btn', text: label + ' \u2715', title: 'Remove filter', 'aria-label': 'Remove filter ' + label, onclick: function () { S.filter[def[0]] = ''; renderDevices(body); } });

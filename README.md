@@ -6,7 +6,7 @@
 
 Endpoint Security is a free, open-source [MeshCentral](https://github.com/Ylianst/MeshCentral) plugin that manages BitLocker, TPM, Secure Boot, Microsoft Defender and Windows Firewall on Windows devices through the existing MeshAgent. No extra agent or cloud service is needed.
 
-![Fleet dashboard](docs/screenshots/01-devices.png)
+![Device list](docs/screenshots/01-devices.png)
 
 | Module | What you can do |
 |---|---|
@@ -16,7 +16,7 @@ Endpoint Security is a free, open-source [MeshCentral](https://github.com/Ylians
 | **Microsoft Defender** | Protection status, signatures, threat history, scans, signature updates, settings, exclusions and attack surface reduction (ASR) rules. Works with Tamper Protection, third-party antivirus and Group Policy/MDM. |
 | **Windows Firewall** | Profiles and rules. Create, change and delete local rules. Changes that would disconnect MeshAgent are refused or rolled back automatically. |
 
-Also included: a dashboard and a **Security** tab on every device, global and device group policies with per-device exceptions, compliance checks, bulk actions, last known state for offline devices with a queue for when they reconnect, optional automatic remediation (off by default), permissions, an audit log, CSV reports, and backup and restore. The interface matches MeshCentral's classic and modern UI in light and dark mode.
+Also included: a dashboard and a **Security** tab on every device, global and device group policies with per-device exceptions, compliance checks, filters that can be combined, bulk actions, last known state for offline devices with a queue for when they reconnect, optional automatic remediation (off by default), permissions, an audit log, CSV reports, and backup and restore. The interface matches MeshCentral's classic and modern UI in light and dark mode.
 
 <details>
 <summary><strong>More screenshots</strong></summary>
