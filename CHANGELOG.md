@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.6 - 2026-12-22
+
+- The menu order no longer depends on which plugin loads first: My Devices, Security, Inventory, ScriptTask.
+
 ## 1.3.5 - 2026-12-22
 
 - The BitLocker, TPM, Secure Boot, Defender, Firewall, Recovery keys and AD backup filters moved to a **Filters** dialog, so the toolbar fits on one line. Active filters are listed under the toolbar and can be removed one at a time.

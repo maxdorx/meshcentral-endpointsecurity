@@ -141,7 +141,8 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
                 cell.textContent = 'Security';
                 cell.onmouseup = function () { return pluginHandler.endpointsecurity.openSecurity(); };
                 cell.onkeypress = function (event) { if (event.key === 'Enter') pluginHandler.endpointsecurity.openSecurity(); };
-                var anchor = document.getElementById('MainMenuInventory') || document.getElementById('MainMenuMyDevices');
+                // Menu order: My Devices, Security, Inventory, ScriptTask.
+                var anchor = document.getElementById('MainMenuMyDevices');
                 row.insertBefore(cell, anchor && anchor.parentNode === row ? anchor.nextSibling : row.querySelector('.topbar_td_end'));
             }
         }
@@ -157,8 +158,7 @@ module.exports.endpointsecurity = function endpointSecurityPlugin(pluginHandler)
                 item.removeAttribute('onkeypress');
                 item.innerHTML = '<i class="fa-solid fa-shield-halved me-2"></i>';
                 item.onclick = function (event) { if (event) event.preventDefault(); return pluginHandler.endpointsecurity.openSecurity(); };
-                var leftAnchor = document.getElementById('LeftMenuInventory') || devices;
-                leftAnchor.parentNode.insertBefore(item, leftAnchor.nextSibling);
+                devices.parentNode.insertBefore(item, devices.nextSibling);
             }
         }
     };
