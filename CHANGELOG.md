@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.5 - 2026-12-22
+
+- The BitLocker, TPM, Secure Boot, Defender, Firewall, Recovery keys and AD backup filters moved to a **Filters** dialog, so the toolbar fits on one line. Active filters are listed under the toolbar and can be removed one at a time.
+- Columns in the device, recovery key and audit lists are as wide as their data.
+
 ## 1.3.4 - 2026-12-22
 
 - The Security tab and dashboard no longer fail to load, with "Failed to lookup view" in the server log, when another plugin's page is requested at the same moment, for example when a device page opens with both the Security and Inventory tabs.

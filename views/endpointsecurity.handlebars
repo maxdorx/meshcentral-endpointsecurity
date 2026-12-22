@@ -31,7 +31,13 @@ html.es-classic .es-toolbar { padding: 4px; }
 .es-table-wrap { overflow: auto; }
 .es-table { width: 100%; border-collapse: collapse; }
 .es-table th { position: sticky; top: 0; z-index: 1; text-align: left; white-space: nowrap; }
-html.es-classic .es-table th, html.es-classic .es-table td { padding: 4px 6px; }
+/* Lists: every column is as wide as its data; the last one takes the rest. */
+.es-table.fit th, .es-table.fit td { white-space: nowrap; }
+.es-table.fit th:not(:last-child), .es-table.fit td:not(:last-child) { padding-right: 28px; }
+.es-table.fit th:last-child, .es-table.fit td:last-child { width: 100%; }
+.es-table.fit td.wrap { white-space: normal; word-break: break-word; min-width: 240px; }
+html.es-classic .es-table :is(th, td) { padding: 4px 6px; }
+html.es-classic .es-table.fit :is(th, td):not(:last-child) { padding-right: 28px; }
 .es-table tbody tr.clickable { cursor: pointer; }
 .es-mono { font-family: ui-monospace, Consolas, monospace; }
 .es-badge { white-space: nowrap; }
@@ -63,6 +69,7 @@ html.es-classic .es-note.warningbox, html.es-classic .es-note.warningbox * { col
 .es-check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .es-check input { margin: 0; }
 .es-toolbar > .form-control, .es-toolbar > .form-select { width: auto; }
+.es-toolbar > .es-bulk { width: 190px; }
 .es-modal-backdrop, .es-modal-backdrop.modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.5); }
 .es-modal { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .es-modal.wide { width: min(1000px, 100%); }
@@ -464,6 +471,28 @@ var DEVICE_FILTERS = [
     ['ad', 'AD backup: all', [['saved', 'Saved to AD'], ['notsaved', 'Not in AD'], ['waiting', 'Waiting for AD'], ['failed', 'Failed'], ['nopolicy', 'Group Policy not applied']]]
 ];
 
+// All but the agent state are chosen in the Filters dialog.
+var DIALOG_FILTERS = DEVICE_FILTERS.slice(1);
+function filterName(def) { return def[1].replace(/: all$/, ''); }
+function filtersDialog() {
+    var selects = DIALOG_FILTERS.map(function (def) {
+        var sel = h('select', { class: 'es-select', id: 'esFilter-' + def[0] }, h('option', { value: '', text: 'All' }), def[2].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+        sel.value = S.filter[def[0]] || '';
+        return sel;
+    });
+    return dialog({ title: 'Filters', body: h('div', { class: 'es-form' }, DIALOG_FILTERS.map(function (def, i) {
+        return h('div', { class: 'es-field' }, h('label', { for: 'esFilter-' + def[0], text: filterName(def) }), selects[i]);
+    })), actions: [
+        { label: 'Clear', validate: function () { selects.forEach(function (s) { s.value = ''; }); return false; } },
+        { label: 'Cancel', value: null },
+        { label: 'OK', kind: 'primary', collect: function () { return selects.map(function (s) { return s.value; }); } }
+    ] }).then(function (values) {
+        if (!values) return false;
+        DIALOG_FILTERS.forEach(function (def, i) { S.filter[def[0]] = values[i]; });
+        return true;
+    });
+}
+
 // Devices without collected data match no filter except the agent state.
 function deviceFilterMatches(r, name, value) {
     var s = r.summary;
@@ -571,28 +600,24 @@ function renderDevices(body) {
         h('option', { value: '', text: 'All device groups' }), data.meshes.map(function (m) { return h('option', { value: m.id, text: m.name }); }));
     mesh.value = S.filter.mesh;
     var search = h('input', { class: 'es-input', type: 'search', placeholder: 'Search devices', value: S.filter.search, oninput: function () { S.filter.search = search.value; renderTable(); } });
-    var selects = DEVICE_FILTERS.map(function (def) {
-        var sel = h('select', { class: 'es-select', 'aria-label': def[1], onchange: function () { S.filter[def[0]] = sel.value; renderTable(); } },
-            h('option', { value: '', text: def[1] }), def[2].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
-        sel.value = S.filter[def[0]] || '';
-        return sel;
-    });
-    var agent = selects[0];
+    var agent = h('select', { class: 'es-select', 'aria-label': 'Agent state', onchange: function () { S.filter.agent = agent.value; renderTable(); } },
+        h('option', { value: '', text: DEVICE_FILTERS[0][1] }), DEVICE_FILTERS[0][2].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+    agent.value = S.filter.agent;
+    var active = DIALOG_FILTERS.filter(function (def) { return S.filter[def[0]]; });
+    var filters = h('button', { class: 'es-btn', id: 'esFilters', text: 'Filters' + (active.length ? ' (' + active.length + ')' : ''), 'aria-haspopup': 'dialog', onclick: function () { filtersDialog().then(function (changed) { if (changed) renderDevices(S.dashBody); }); } });
     var shown = h('span', { class: 'es-muted' });
-    var clearFilters = h('button', { class: 'es-btn', text: 'Clear filters', onclick: function () {
-        DEVICE_FILTERS.forEach(function (def, i) { S.filter[def[0]] = ''; selects[i].value = ''; });
-        S.filter.status = ''; S.filter.search = ''; search.value = '';
-        renderDevices(body);
-    } });
     var visible = function () { return rows.filter(rowMatches); };
     var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
-    var bulkSelect = h('select', { class: 'es-select', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
-    var toolbar = h('div', { class: 'es-toolbar' }, mesh, agent, search, h('span', { class: 'es-spacer' }),
+    var bulkSelect = h('select', { class: 'es-select es-bulk', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
+    var toolbar = h('div', { class: 'es-toolbar' }, search, mesh, agent, filters, shown, h('span', { class: 'es-spacer' }),
         can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
         h('button', { class: 'es-btn', text: 'Refresh', title: 'Reload the list from the server', onclick: function () { loadDashboard(body); } }),
         h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }));
     body.appendChild(toolbar);
-    body.appendChild(h('div', { class: 'es-toolbar' }, selects.slice(1), clearFilters, h('span', { class: 'es-spacer' }), shown));
+    if (active.length) body.appendChild(h('div', { class: 'es-toolbar', id: 'esActiveFilters' }, active.map(function (def) {
+        var label = filterName(def) + ': ' + def[2].filter(function (o) { return o[0] === S.filter[def[0]]; })[0][1];
+        return h('button', { class: 'es-btn', text: label + ' \u2715', title: 'Remove filter', 'aria-label': 'Remove filter ' + label, onclick: function () { S.filter[def[0]] = ''; renderDevices(body); } });
+    }), h('button', { class: 'es-btn', text: 'Clear all', onclick: function () { active.forEach(function (def) { S.filter[def[0]] = ''; }); renderDevices(body); } })));
     var wrap = h('div', { class: 'es-table-wrap' });
     body.appendChild(wrap);
 
@@ -605,7 +630,7 @@ function renderDevices(body) {
         shown.textContent = 'Showing ' + list.length + ' of ' + rows.length;
         var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all', onchange: function () { list.forEach(function (r) { if (!r.removed) S.selected[r.nodeid] = allBox.checked; }); renderTable(); } });
         allBox.checked = list.length > 0 && list.every(function (r) { return r.removed || S.selected[r.nodeid]; });
-        var table = h('table', { class: 'es-table' },
+        var table = h('table', { class: 'es-table fit' },
             h('thead', null, h('tr', null, can('can_bulk') ? h('th', null, allBox) : null, ['Device', 'Online', 'Compliance', 'BitLocker', 'TPM / Secure Boot', 'Defender', 'Firewall', 'Keys', 'Last collected'].map(function (t) { return h('th', { text: t }); }))),
             h('tbody', null, list.map(function (r) {
                 var box = h('input', { type: 'checkbox', 'aria-label': 'Select ' + r.name, checked: S.selected[r.nodeid], disabled: r.removed, onclick: function (e) { e.stopPropagation(); }, onchange: function () { S.selected[r.nodeid] = box.checked; } });
@@ -1188,7 +1213,7 @@ function tpmVersion(value) {
     return parts.length === 3 ? parts[0] + ' (revision ' + parts[2] + ')' : String(value);
 }
 function keyTable(list, showDevice, canReveal, ad) {
-    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table fit' },
         h('thead', null, h('tr', null, (showDevice ? ['Device'] : []).concat(['Drive', 'Key ID', 'Status', 'Source', 'Escrowed', 'Device verified'], ad ? ['Saved to AD'] : [], ['Last seen', '']).map(function (t) { return h('th', { text: t }); }))),
         h('tbody', null, list.map(function (k) {
             return h('tr', null, showDevice ? cell(k.nodeName || k.nodeid) : null, cell(k.mountPoint + ' ' + (k.volumeType === 'OperatingSystem' ? '(OS)' : '')), h('td', { class: 'es-mono', title: k.protectorId, text: k.keyId }),
@@ -1203,11 +1228,11 @@ function renderDeviceKeys(body) {
 }
 
 function auditTable(entries) {
-    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table' },
+    return h('div', { class: 'es-table-wrap standalone' }, h('table', { class: 'es-table fit' },
         h('thead', null, h('tr', null, ['Time', 'User', 'Action', 'Outcome', 'Device', 'Details'].map(function (t) { return h('th', { text: t }); }))),
         h('tbody', null, entries.map(function (e) {
             return h('tr', null, cell(fmtDate(e.time)), cell(e.user), cell(e.label || e.action), h('td', null, badge(e.outcome === 'success' ? 'ok' : e.outcome === 'refused' ? 'warn' : 'bad', e.outcome)), cell(e.nodeName || '—'),
-                h('td', { style: 'max-width:520px;word-break:break-word' }, e.details || ''));
+                h('td', { class: 'wrap' }, e.details || ''));
         }))));
 }
 
