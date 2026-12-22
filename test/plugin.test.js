@@ -173,8 +173,9 @@ test('view template has no stray Handlebars expressions and its script parses', 
     const view = fs.readFileSync(path.join(root, 'views', 'endpointsecurity.handlebars'), 'utf8');
     const expressions = view.match(/\{\{[^}]*\}\}\}?/g) || [];
     assert.deepEqual(expressions, ['{{{boot}}}']);
-    const script = view.split('<script>')[2].split('</script>')[0];
-    assert.doesNotThrow(() => new Function(script));
+    const scripts = view.split('<script>').slice(1).map((part) => part.split('</script>')[0]), script = scripts.at(-1);
+    assert.equal(scripts.length, 3);
+    for (const source of [scripts[0], script]) assert.doesNotThrow(() => new Function(source));
     assert.equal(/\.innerHTML\s*=\s*(?!['"]<i class="fa)/.test(script.replace("$('esTabs').innerHTML = ''", '')), false, 'data is rendered with textContent');
 });
 

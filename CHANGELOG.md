@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.7 - 2026-12-22
+
+- The page no longer flashes white or redraws when you open it. It appears once, in the current theme, and opens faster because the theme files are not downloaded again each time.
+
 ## 1.3.6 - 2026-12-22
 
 - The menu order no longer depends on which plugin loads first: My Devices, Security, Inventory, ScriptTask.

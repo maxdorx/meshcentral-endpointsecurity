@@ -21,7 +21,9 @@ test('encrypts and decrypts with AES-256-GCM bound to the record AAD', () => {
     assert.notEqual(envelope.ct, Buffer.from('secret-value').toString('base64'));
     assert.equal(vault.decrypt(envelope, 'record-a'), 'secret-value');
     assert.throws(() => vault.decrypt(envelope, 'record-b'), 'ciphertext moved to another record must not decrypt');
-    const tampered = Object.assign({}, envelope, { ct: Buffer.from('x' + Buffer.from(envelope.ct, 'base64').toString('binary').slice(1), 'binary').toString('base64') });
+    const damaged = Buffer.from(envelope.ct, 'base64');
+    damaged[0] ^= 1;
+    const tampered = Object.assign({}, envelope, { ct: damaged.toString('base64') });
     assert.throws(() => vault.decrypt(tampered, 'record-a'));
 });
 
