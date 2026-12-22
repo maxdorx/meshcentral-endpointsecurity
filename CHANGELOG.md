@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## 1.3.8 - 2026-12-23
+
+- The device, recovery key and audit lists show 25 rows at a time, with **Previous**, **Next** and a choice of 10, 25, 50 or 100 per page.
+- For bulk actions, the box in the header selects the devices on the page. **Select all** adds the rest of the filtered list, and the number of selected devices is shown.
+
 ## 1.3.7 - 2026-12-22
 
 - The page no longer flashes white or redraws when you open it. It appears once, in the current theme, and opens faster because the theme files are not downloaded again each time.

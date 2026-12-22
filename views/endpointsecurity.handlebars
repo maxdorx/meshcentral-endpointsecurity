@@ -125,6 +125,9 @@ html.es-classic .es-note.warningbox, html.es-classic .es-note.warningbox * { col
 .es-check input { margin: 0; }
 .es-toolbar > .form-control, .es-toolbar > .form-select { width: auto; }
 .es-toolbar > .es-bulk { width: 190px; }
+.es-pager { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.es-pager > .form-select { width: auto; }
+.es-toolbar[hidden] { display: none; }
 .es-modal-backdrop, .es-modal-backdrop.modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.5); }
 .es-modal { width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .es-modal.wide { width: min(1000px, 100%); }
@@ -166,7 +169,7 @@ html.es-classic .es-progress { display: none; }
 'use strict';
 var boot = window.ES_BOOT || {};
 var S = {
-    info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {},
+    info: null, perms: [], tab: 'devices', deviceTab: 'overview', dashboard: null, device: null, selected: {}, pages: {}, pageSize: 25,
     filter: { mesh: '', search: '', status: '', agent: '', bitlocker: '', tpm: '', secureboot: '', defender: '', firewall: '', keys: '', ad: '' }, pending: {}, counter: 0, busy: 0, rules: null, ruleFilter: '', keys: null, policies: null, audit: null
 };
 // 'modern' (default3, Bootstrap) or 'classic' (default, style.css), from the page around this frame.
@@ -599,6 +602,30 @@ function deviceFilterMatches(r, name, value) {
     return true;
 }
 
+// Page size and Previous / Next for the long lists. cut() returns the rows of
+// the current page. A changed key, such as another filter, starts at page one.
+function pager(name, redraw) {
+    var state = S.pages[name] = S.pages[name] || { page: 0, key: '' };
+    var size = h('select', { class: 'es-select', 'aria-label': 'Rows per page', onchange: function () { S.pageSize = Number(size.value); state.page = 0; redraw(); } },
+        [10, 25, 50, 100].map(function (n) { return h('option', { value: String(n), text: n + ' per page' }); }));
+    size.value = String(S.pageSize);
+    var previous = h('button', { class: 'es-btn', text: 'Previous', onclick: function () { state.page--; redraw(); } });
+    var next = h('button', { class: 'es-btn', text: 'Next', onclick: function () { state.page++; redraw(); } });
+    var count = h('span', { class: 'es-muted es-count' });
+    return {
+        element: h('span', { class: 'es-pager' }, size, previous, count, next),
+        cut: function (list, key) {
+            if (key !== undefined && key !== state.key) { state.key = key; state.page = 0; }
+            state.page = Math.max(0, Math.min(state.page, Math.ceil(list.length / S.pageSize) - 1));
+            var start = state.page * S.pageSize, rows = list.slice(start, start + S.pageSize);
+            count.textContent = list.length ? (start + 1) + '\u2013' + (start + rows.length) + ' of ' + list.length : '0 results';
+            previous.disabled = start === 0;
+            next.disabled = start + rows.length >= list.length;
+            return rows;
+        }
+    };
+}
+
 function cell(text, cls) { return h('td', { class: cls || null, text: text }); }
 
 function areaBadge(r, area) {
@@ -661,35 +688,48 @@ function renderDevices(body) {
     agent.value = S.filter.agent;
     var active = DIALOG_FILTERS.filter(function (def) { return S.filter[def[0]]; });
     var filters = h('button', { class: 'es-btn', id: 'esFilters', text: 'Filters' + (active.length ? ' (' + active.length + ')' : ''), 'aria-haspopup': 'dialog', onclick: function () { filtersDialog().then(function (changed) { if (changed) renderDevices(S.dashBody); }); } });
-    var shown = h('span', { class: 'es-muted' });
+    var pages = pager('devices', function () { renderTable(); }), selection = h('div', { class: 'es-toolbar', id: 'esSelection', hidden: true });
     var visible = function () { return rows.filter(rowMatches); };
     var bulkOps = Object.keys(S.info.catalog).filter(function (op) { return S.info.catalog[op].bulk && can(S.info.catalog[op].permission); });
     var bulkSelect = h('select', { class: 'es-select es-bulk', 'aria-label': 'Bulk operation' }, h('option', { value: '', text: 'Bulk action…' }), bulkOps.map(function (op) { return h('option', { value: op, text: S.info.catalog[op].label }); }));
-    var toolbar = h('div', { class: 'es-toolbar' }, search, mesh, agent, filters, shown, h('span', { class: 'es-spacer' }),
+    var toolbar = h('div', { class: 'es-toolbar' }, search, mesh, agent, filters, h('span', { class: 'es-spacer' }),
         can('can_bulk') ? [bulkSelect, h('button', { class: 'es-btn primary', text: 'Run on selected', onclick: function () { startBulk(bulkSelect.value, body); } })] : null,
         h('button', { class: 'es-btn', text: 'Refresh', title: 'Reload the list from the server', onclick: function () { loadDashboard(body); } }),
-        h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }));
+        h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('compliance'); } }), pages.element);
     body.appendChild(toolbar);
     if (active.length) body.appendChild(h('div', { class: 'es-toolbar', id: 'esActiveFilters' }, active.map(function (def) {
         var label = filterName(def) + ': ' + def[2].filter(function (o) { return o[0] === S.filter[def[0]]; })[0][1];
         return h('button', { class: 'es-btn', text: label + ' \u2715', title: 'Remove filter', 'aria-label': 'Remove filter ' + label, onclick: function () { S.filter[def[0]] = ''; renderDevices(body); } });
     }), h('button', { class: 'es-btn', text: 'Clear all', onclick: function () { active.forEach(function (def) { S.filter[def[0]] = ''; }); renderDevices(body); } })));
     var wrap = h('div', { class: 'es-table-wrap' });
+    body.appendChild(selection);
     body.appendChild(wrap);
 
+    // The box in the header selects this page; all other listed devices can be added here.
+    function renderSelection(list) {
+        var selectable = list.filter(function (r) { return !r.removed; }), count = selectable.filter(function (r) { return S.selected[r.nodeid]; }).length;
+        clear(selection);
+        selection.hidden = !count;
+        if (!count) return;
+        selection.appendChild(h('span', { class: 'es-muted', text: count + (count === 1 ? ' device selected' : ' devices selected') }));
+        if (count < selectable.length) selection.appendChild(h('button', { class: 'es-btn', text: 'Select all ' + selectable.length, onclick: function () { selectable.forEach(function (r) { S.selected[r.nodeid] = true; }); renderTable(); } }));
+        selection.appendChild(h('button', { class: 'es-btn', text: 'Clear selection', onclick: function () { S.selected = {}; renderTable(); } }));
+    }
+
     function renderTable() {
-        var list = visible();
+        var list = visible(), shown = pages.cut(list, JSON.stringify(S.filter));
         // Bulk actions apply to what is listed: a filter drops hidden devices from the selection.
         var listed = {};
         list.forEach(function (r) { listed[r.nodeid] = true; });
         Object.keys(S.selected).forEach(function (id) { if (!listed[id]) delete S.selected[id]; });
-        shown.textContent = 'Showing ' + list.length + ' of ' + rows.length;
-        var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all', onchange: function () { list.forEach(function (r) { if (!r.removed) S.selected[r.nodeid] = allBox.checked; }); renderTable(); } });
-        allBox.checked = list.length > 0 && list.every(function (r) { return r.removed || S.selected[r.nodeid]; });
+        renderSelection(list);
+        var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all on this page', onchange: function () { shown.forEach(function (r) { if (!r.removed) S.selected[r.nodeid] = allBox.checked; }); renderTable(); } });
+        function pageSelected() { return shown.some(function (r) { return !r.removed; }) && shown.every(function (r) { return r.removed || S.selected[r.nodeid]; }); }
+        allBox.checked = pageSelected();
         var table = h('table', { class: 'es-table fit' },
             h('thead', null, h('tr', null, can('can_bulk') ? h('th', null, allBox) : null, ['Device', 'Online', 'Compliance', 'BitLocker', 'TPM / Secure Boot', 'Defender', 'Firewall', 'Keys', 'Last collected'].map(function (t) { return h('th', { text: t }); }))),
-            h('tbody', null, list.map(function (r) {
-                var box = h('input', { type: 'checkbox', 'aria-label': 'Select ' + r.name, checked: S.selected[r.nodeid], disabled: r.removed, onclick: function (e) { e.stopPropagation(); }, onchange: function () { S.selected[r.nodeid] = box.checked; } });
+            h('tbody', null, shown.map(function (r) {
+                var box = h('input', { type: 'checkbox', 'aria-label': 'Select ' + r.name, checked: S.selected[r.nodeid], disabled: r.removed, onclick: function (e) { e.stopPropagation(); }, onchange: function () { S.selected[r.nodeid] = box.checked; renderSelection(list); allBox.checked = pageSelected(); } });
                 return h('tr', { class: 'clickable', 'data-nodeid': r.nodeid, tabindex: 0, onclick: function () { openDevice(r.nodeid); }, onkeydown: function (e) { if (e.key === 'Enter') openDevice(r.nodeid); } },
                     can('can_bulk') ? h('td', null, box) : null,
                     h('td', null, h('div', { style: 'font-weight:bold', text: r.name || r.nodeid }), h('div', { class: 'es-muted', style: 'font-size:.88em', text: r.meshName })),
@@ -1301,10 +1341,12 @@ function renderDeviceHistory(body) {
 function renderKeysTab(body) {
     var q = h('input', { class: 'es-input', type: 'search', placeholder: 'Recovery key ID or device name', style: 'min-width:420px' });
     var results = h('div', { style: 'margin-top:12px' });
-    function run() { request('keys.search', { query: q.value }, { busy: 'Searching…' }).then(function (r) { clear(results).appendChild(r.keys.length ? keyTable(r.keys, true, can('can_view_recovery_keys')) : h('div', { class: 'es-empty', text: 'No matching keys.' })); }).catch(fail); }
+    var found = [], total = 0, pages = pager('keys', show);
+    function show(key) { var list = pages.cut(found, key); clear(results).appendChild(list.length ? keyTable(list, true, can('can_view_recovery_keys')) : h('div', { class: 'es-empty', text: 'No matching keys.' })); if (total > found.length) results.appendChild(h('p', { class: 'es-muted', text: 'This list contains ' + found.length + ' of ' + total + ' keys. Search for a device or key ID to find the others.' })); }
+    function run() { request('keys.search', { query: q.value }, { busy: 'Searching…' }).then(function (r) { found = r.keys; total = r.total; show(q.value); }).catch(fail); }
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
     body.appendChild(h('div', { class: 'es-note', text: 'Escrowed keys remain available when devices are offline, lost or deleted from MeshCentral.' }));
-    body.appendChild(h('div', { class: 'es-toolbar' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export key list (no passwords)', onclick: function () { exportReport('keys'); } })));
+    body.appendChild(h('div', { class: 'es-toolbar' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export key list (no passwords)', onclick: function () { exportReport('keys'); } }), pages.element));
     body.appendChild(results);
     run();
 }
@@ -1389,10 +1431,12 @@ function renderPolicies(body) {
 function renderAudit(body) {
     var q = h('input', { class: 'es-input', type: 'search', placeholder: 'Filter by action, user, device, details' });
     var holder = h('div', { style: 'margin-top:12px' });
-    function run() { request('audit', { query: q.value }, { busy: 'Loading audit history…' }).then(function (r) { clear(holder).appendChild(r.entries.length ? auditTable(r.entries) : h('div', { class: 'es-empty', text: 'No entries.' })); if (r.total > r.entries.length) holder.appendChild(h('p', { class: 'es-muted', text: 'Showing the newest ' + r.entries.length + ' of ' + r.total + '. Export CSV for all entries.' })); }).catch(fail); }
+    var found = { entries: [], total: 0 }, pages = pager('audit', show);
+    function run() { request('audit', { query: q.value }, { busy: 'Loading audit history…' }).then(function (r) { found = r; show(q.value); }).catch(fail); }
+    function show(key) { var r = found, list = pages.cut(r.entries, key); clear(holder).appendChild(list.length ? auditTable(list) : h('div', { class: 'es-empty', text: 'No entries.' })); if (r.total > r.entries.length) holder.appendChild(h('p', { class: 'es-muted', text: 'This list contains the newest ' + r.entries.length + ' of ' + r.total + ' entries. Export CSV for all of them.' })); }
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
     if (S.info.auditEnabled === false) body.appendChild(h('div', { class: 'es-note warn', text: 'Audit logging is turned off in Settings. New changes are not being recorded.' }));
-    body.appendChild(h('div', { class: 'es-toolbar' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('audit'); } })));
+    body.appendChild(h('div', { class: 'es-toolbar' }, q, h('button', { class: 'es-btn primary', text: 'Search', onclick: run }), h('span', { class: 'es-spacer' }), h('button', { class: 'es-btn', text: 'Export CSV', onclick: function () { exportReport('audit'); } }), pages.element));
     body.appendChild(holder);
     run();
 }
